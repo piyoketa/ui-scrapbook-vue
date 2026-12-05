@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ExternalLink, Film, Gamepad2, Image as ImageIcon, MessageCircle, MessageSquareQuote } from 'lucide-vue-next'
 import { useScrapbookStore } from '../stores/useScrapbookStore'
 import type { ScrapItem } from '../types/scrapbook'
-import { getAllScrapAnnotations, getAllScrapThemeIds, getScrapStates } from '../utils/scrapStates'
+import { getAllScrapAnnotations, getScrapStates } from '../utils/scrapStates'
 import { getDescendantThemeIds } from '../utils/tree'
+import TweetEmbed from './TweetEmbed.vue'
 
 const props = defineProps<{
   scrap: ScrapItem
+  focusThemeId?: string | null
+  showMemo?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -31,20 +34,58 @@ const game = computed(() =>
 )
 
 const states = computed(() => getScrapStates(props.scrap))
-const activeStateId = ref<string>(states.value[0]?.id ?? 'default')
+const effectiveThemeId = computed(() => props.focusThemeId ?? selectedThemeId.value ?? null)
+
+function pickInitialStateId(): string {
+  if (effectiveThemeId.value) {
+    const allowed = getDescendantThemeIds(bundle.value.themes, effectiveThemeId.value)
+    const matchedState = states.value.find((st) =>
+      st.annotations.some((a) => a.themeIds.some((tid) => allowed.has(tid)))
+    )
+    if (matchedState) return matchedState.id
+  }
+  return states.value[0]?.id ?? 'default'
+}
+
+const activeStateId = ref<string>(pickInitialStateId())
+
+watch(
+  () => [props.scrap.id, effectiveThemeId.value],
+  () => {
+    activeStateId.value = pickInitialStateId()
+  }
+)
+
 const activeState = computed(
   () => states.value.find((s) => s.id === activeStateId.value) ?? states.value[0]
 )
 
 const allAnnotations = computed(() => getAllScrapAnnotations(props.scrap))
-const uniqueThemeIds = computed(() => getAllScrapThemeIds(props.scrap))
+
+const isTweetScrap = computed(
+  () =>
+    props.scrap.kind === 'tweet' ||
+    (!activeState.value?.crop.file && Boolean(source.value?.origin.tweetUrl))
+)
+
+const elementLabel = computed(() => {
+  const names = (props.scrap.elementIds ?? [])
+    .map((id) => themeMap.value.get(id)?.name)
+    .filter((n): n is string => Boolean(n))
+  return names.join('・')
+})
+
+const gameAndElementTitle = computed(() => {
+  const workName = game.value?.title ?? source.value?.title ?? '不明な作品'
+  return elementLabel.value ? `${workName}　${elementLabel.value}` : workName
+})
 
 const highlightedExcerpt = computed(() => {
   const stateAnns = activeState.value?.annotations ?? []
-  if (!selectedThemeId.value) {
+  if (!effectiveThemeId.value) {
     return stateAnns[0]?.comment ?? allAnnotations.value[0]?.comment ?? ''
   }
-  const allowed = getDescendantThemeIds(bundle.value.themes, selectedThemeId.value)
+  const allowed = getDescendantThemeIds(bundle.value.themes, effectiveThemeId.value)
   const matchedInState = stateAnns.find((a) => a.themeIds.some((tid) => allowed.has(tid)))
   if (matchedInState) return matchedInState.comment
   const matchedAny = allAnnotations.value.find((a) => a.themeIds.some((tid) => allowed.has(tid)))
@@ -70,8 +111,40 @@ const sourceIcon = computed(() => {
     class="group flex flex-col overflow-hidden rounded-xl border border-[#242b3c] bg-[#151a24] transition duration-200 hover:-translate-y-0.5 hover:border-indigo-500/50 hover:bg-[#191f2b] hover:shadow-lg hover:shadow-black/40 cursor-pointer"
     @click="emit('openDetail', scrap.id)"
   >
-    <!-- Preview Area -->
-    <div class="checker-stage relative flex h-48 items-center justify-center overflow-hidden p-4 border-b border-[#222838]">
+    <!-- Preview Area: Tweet Embed OR Image Stage -->
+    <div
+      v-if="isTweetScrap && source?.origin.tweetUrl"
+      class="flex flex-col border-b border-[#222838] bg-[#10141d]"
+    >
+      <div class="flex items-center justify-between gap-2 border-b border-[#1e2536] px-3 py-2">
+        <button
+          type="button"
+          class="inline-flex max-w-[78%] items-center gap-1 rounded-md border border-[#2c3448] bg-[#0e121a] px-2 py-0.5 text-[11px] font-medium text-slate-300 transition hover:border-indigo-400/60 hover:text-indigo-200"
+          title="出典元 (Source) を開く"
+          @click.stop="emit('openSource', scrap.sourceId, scrap.id)"
+        >
+          <component :is="sourceIcon" class="h-3 w-3 shrink-0 text-sky-400" />
+          <span class="truncate">{{ sourceBadgeLabel }}</span>
+          <ExternalLink class="h-2.5 w-2.5 shrink-0 opacity-60" />
+        </button>
+
+        <div
+          class="inline-flex items-center gap-1 rounded-full border border-pink-500/30 bg-[#121620] px-2 py-0.5 text-[11px] font-semibold text-pink-300"
+        >
+          <MessageCircle class="h-3 w-3" />
+          <span>{{ allAnnotations.length }}</span>
+        </div>
+      </div>
+
+      <div class="max-h-[460px] w-full overflow-y-auto p-2" @click.stop>
+        <TweetEmbed :tweet-url="source.origin.tweetUrl" :compact="true" />
+      </div>
+    </div>
+
+    <div
+      v-else
+      class="checker-stage relative flex h-48 items-center justify-center overflow-hidden p-4 border-b border-[#222838]"
+    >
       <img
         :src="getScrapImageUrl(scrap, activeState)"
         :alt="`${scrap.title} (${activeState?.label ?? ''})`"
@@ -125,42 +198,30 @@ const sourceIcon = computed(() => {
 
     <!-- Card Body -->
     <div class="flex flex-1 flex-col p-4">
-      <h3 class="text-sm font-semibold text-slate-100 line-clamp-1 group-hover:text-indigo-200">
+      <!-- Game + Element Header -->
+      <div class="text-xs font-bold text-indigo-200 line-clamp-1">
+        {{ gameAndElementTitle }}
+      </div>
+      <h3 class="mt-0.5 text-xs font-medium text-slate-400 line-clamp-1 group-hover:text-slate-200">
         {{ scrap.title }}
       </h3>
 
-      <!-- Excerpt -->
+      <!-- Matched Method / Pin Memo Text (only on perspective pages) -->
       <p
-        v-if="highlightedExcerpt"
-        class="mt-2 border-l-2 border-indigo-500/50 pl-2.5 text-xs leading-relaxed text-slate-400 line-clamp-2"
+        v-if="showMemo && highlightedExcerpt"
+        class="mt-2.5 border-l-2 border-indigo-500/50 pl-2.5 text-xs leading-relaxed text-slate-200 line-clamp-3"
       >
         {{ highlightedExcerpt }}
       </p>
 
-      <!-- Theme Tags -->
-      <div class="mt-3 flex flex-wrap gap-1.5 pt-1">
-        <span
-          v-for="tid in uniqueThemeIds.slice(0, 4)"
-          :key="tid"
-          class="rounded-md border px-1.5 py-0.5 text-[10px] font-medium"
-          :class="
-            selectedThemeId === tid
-              ? 'border-indigo-400/50 bg-indigo-500/20 text-indigo-200'
-              : 'border-[#2a3244] bg-[#1b2130] text-slate-300'
-          "
-        >
-          {{ themeMap.get(tid)?.name ?? tid }}
-        </span>
-        <span
-          v-if="uniqueThemeIds.length > 4"
-          class="rounded-md bg-[#1b2130] px-1.5 py-0.5 text-[10px] text-slate-400"
-        >
-          +{{ uniqueThemeIds.length - 4 }}
-        </span>
-      </div>
-
       <div class="mt-auto flex items-center justify-between pt-3 text-[11px] text-slate-500">
-        <span>{{ activeState?.crop.width ?? scrap.crop.width }} × {{ activeState?.crop.height ?? scrap.crop.height }} px</span>
+        <span>
+          {{
+            isTweetScrap
+              ? 'X (Tweet) 埋め込み'
+              : `${activeState?.crop.width ?? scrap.crop.width} × ${activeState?.crop.height ?? scrap.crop.height} px`
+          }}
+        </span>
         <button
           type="button"
           class="inline-flex items-center gap-1 text-slate-400 hover:text-indigo-300"

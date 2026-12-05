@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { FolderOpen, Plus } from 'lucide-vue-next'
+import { FolderOpen, Plus, Tag } from 'lucide-vue-next'
 import { useScrapbookStore } from '../stores/useScrapbookStore'
-import { getThemePathLabels } from '../utils/tree'
+import type { ScrapItem, ThemeItem } from '../types/scrapbook'
+import { getAllScrapThemeIds } from '../utils/scrapStates'
+import { getDescendantThemeIds, getThemePathLabels } from '../utils/tree'
 import ElementNotePanel from './ElementNotePanel.vue'
 import ScrapCard from './ScrapCard.vue'
 
@@ -17,12 +19,62 @@ const {
   filteredScraps,
   selectedThemeId,
   selectedGameId,
+  themeMap,
   gameMap,
   searchQuery,
   loading,
   error,
   canEdit,
 } = useScrapbookStore()
+
+const selectedTheme = computed<ThemeItem | null>(() =>
+  selectedThemeId.value ? themeMap.value.get(selectedThemeId.value) ?? null : null
+)
+
+const isPerspectivePage = computed(() => selectedTheme.value?.kind === 'perspective')
+
+interface MethodGroup {
+  key: string
+  method: ThemeItem | null
+  title: string
+  scraps: ScrapItem[]
+}
+
+const methodGroups = computed<MethodGroup[]>(() => {
+  if (!selectedTheme.value || !isPerspectivePage.value) return []
+  const methods = bundle.value.themes
+    .filter((t) => t.parentId === selectedTheme.value!.id)
+    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'ja'))
+
+  const assignedScrapIds = new Set<string>()
+  const groups: MethodGroup[] = []
+
+  for (const method of methods) {
+    const allowed = getDescendantThemeIds(bundle.value.themes, method.id)
+    const scraps = filteredScraps.value.filter((scrap) =>
+      getAllScrapThemeIds(scrap).some((tid) => allowed.has(tid))
+    )
+    for (const s of scraps) assignedScrapIds.add(s.id)
+    groups.push({
+      key: method.id,
+      method,
+      title: method.name,
+      scraps,
+    })
+  }
+
+  const ungrouped = filteredScraps.value.filter((s) => !assignedScrapIds.has(s.id))
+  if (ungrouped.length > 0) {
+    groups.push({
+      key: '__ungrouped__',
+      method: null,
+      title: 'その他の実例（観点に直接紐づくもの）',
+      scraps: ungrouped,
+    })
+  }
+
+  return groups
+})
 
 const activeHeaderTitle = computed(() => {
   const parts: string[] = []
@@ -51,7 +103,7 @@ const activeHeaderTitle = computed(() => {
       </div>
     </div>
 
-    <!-- UI Element Markdown Note Panel -->
+    <!-- Theme / Element / Perspective Markdown Note Panel -->
     <ElementNotePanel />
 
     <!-- Loading / Error -->
@@ -69,7 +121,62 @@ const activeHeaderTitle = computed(() => {
       {{ error }}
     </div>
 
-    <!-- Empty state -->
+    <!-- Perspective Page: Grouped by Method -->
+    <div v-else-if="isPerspectivePage" class="space-y-8">
+      <div
+        v-if="methodGroups.length === 0"
+        class="rounded-xl border border-dashed border-[#2b3347] bg-[#12161f] p-8 text-center text-xs text-slate-400"
+      >
+        この観点にはまだ手段が登録されていません。
+      </div>
+
+      <section v-for="group in methodGroups" :key="group.key" class="space-y-3">
+        <!-- Method Section Header -->
+        <div class="flex items-center justify-between border-b border-[#22293a] pb-2">
+          <div class="flex items-center gap-2">
+            <Tag class="h-4 w-4 text-indigo-400" />
+            <button
+              v-if="group.method"
+              type="button"
+              class="text-sm font-bold text-slate-100 hover:text-indigo-300 transition"
+              @click="selectedThemeId = group.method.id"
+            >
+              {{ group.title }}
+            </button>
+            <h3 v-else class="text-sm font-bold text-slate-200">
+              {{ group.title }}
+            </h3>
+            <span class="rounded-full bg-[#1d2434] px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-300">
+              {{ group.scraps.length }}件
+            </span>
+          </div>
+        </div>
+
+        <div
+          v-if="group.scraps.length > 0"
+          class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+        >
+          <ScrapCard
+            v-for="scrap in group.scraps"
+            :key="`${group.key}:${scrap.id}`"
+            :scrap="scrap"
+            :focus-theme-id="group.method?.id ?? selectedThemeId"
+            :show-memo="true"
+            @open-detail="(id) => emit('openDetail', id)"
+            @open-source="(sourceId, scrapId) => emit('openSource', sourceId, scrapId)"
+          />
+        </div>
+
+        <div
+          v-else
+          class="rounded-xl border border-dashed border-[#232a3b] bg-[#11151e] px-4 py-4 text-xs text-slate-500"
+        >
+          この手段の切り抜きはまだ登録されていません。
+        </div>
+      </section>
+    </div>
+
+    <!-- Empty state (Non-perspective) -->
     <div
       v-else-if="filteredScraps.length === 0"
       class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#2b3347] bg-[#12161f] px-6 py-16 text-center"
@@ -92,10 +199,10 @@ const activeHeaderTitle = computed(() => {
       </button>
     </div>
 
-    <!-- Card Grid -->
+    <!-- Standard Card Grid -->
     <div
       v-else
-      class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+      class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
     >
       <ScrapCard
         v-for="scrap in filteredScraps"

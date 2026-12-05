@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ゲームUI リファレンスリンク集 — UiLibrary</title>
+    <style>
+      :root {
+        --bg: #0d1016;
+        --surface: #151a24;
+        --surface-hover: #1a2130;
+        --border: #242b3c;
+        --accent: #6366f1;
+        --accent-soft: rgba(99, 102, 241, 0.16);
+        --text: #e6eaf2;
+        --muted: #94a3b8;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Hiragino Sans',
+          'Noto Sans JP', sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.65;
+      }
+      .container {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 32px 20px 64px;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding-bottom: 24px;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 32px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.5rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .subtitle {
+        margin: 4px 0 0;
+        font-size: 0.875rem;
+        color: var(--muted);
+      }
+      .back-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 14px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        text-decoration: none;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        transition: border-color 0.15s, background 0.15s;
+      }
+      .back-link:hover {
+        border-color: var(--accent);
+        background: var(--surface-hover);
+      }
+      section {
+        margin-bottom: 36px;
+      }
+      h2 {
+        margin: 0 0 14px;
+        font-size: 0.8125rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #a5b4fc;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+        gap: 16px;
+      }
+      .card {
+        display: flex;
+        flex-direction: column;
+        padding: 18px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        text-decoration: none;
+        color: inherit;
+        transition: transform 0.15s, border-color 0.15s, background 0.15s;
+      }
+      .card:hover {
+        transform: translateY(-2px);
+        border-color: rgba(99, 102, 241, 0.65);
+        background: var(--surface-hover);
+      }
+      .card-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 1rem;
+        font-weight: 700;
+        color: #f1f5f9;
+      }
+      .badge {
+        flex-shrink: 0;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: #c7d2fe;
+        font-size: 0.6875rem;
+        font-weight: 600;
+      }
+      .card-desc {
+        margin: 8px 0 12px;
+        font-size: 0.8125rem;
+        color: var(--muted);
+        flex: 1;
+      }
+      .card-url {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.75rem;
+        color: #818cf8;
+        word-break: break-all;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div>
+          <h1>ゲームUI リファレンスリンク集</h1>
+          <p class="subtitle">
+            スクラップブックの補助として使える、ゲームUIのデータベース・解説サイトまとめ（静的ページ）
+          </p>
+        </div>
+        <a class="back-link" href="./">← スクラップブック本体へ</a>
+      </header>
+
+      <section>
+        <h2>ゲームUI データベース・アーカイブ</h2>
+        <div class="grid">
+          <a
+            class="card"
+            href="https://www.gameuidatabase.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <div class="card-title">
+              <span>Game UI Database</span>
+              <span class="badge">定番DB</span>
+            </div>
+            <p class="card-desc">
+              世界最大級のゲームUIスクリーンショット・動画データベース。UI要素、アートスタイル、色、入力デバイスなどで細かく絞り込み可能。
+            </p>
+            <div class="card-url">https://www.gameuidatabase.com/</div>
+          </a>
+
+          <a
+            class="card"
+            href="https://www.gameuidatabase.com/gameData.php?id=2253"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <div class="card-title">
+              <span>Game UI Database - Kirby Air Riders</span>
+              <span class="badge">個別作品</span>
+            </div>
+            <p class="card-desc">
+              Game UI Database 内の『Kirby Air Riders』個別ページ。画面構成やUIパーツの参照用ブックマーク。
+            </p>
+            <div class="card-url">https://www.gameuidatabase.com/gameData.php?id=2253</div>
+          </a>
+
+          <a
+            class="card"
+            href="https://interfaceingame.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <div class="card-title">
+              <span>Interface In Game</span>
+              <span class="badge">動画・記事</span>
+            </div>
+            <p class="card-desc">
+              ゲームのHUD・メニュー画面を高画質なスクショ＆動画で収集したギャラリーサイト。UIデザイナーへのインタビューも充実。
+            </p>
+            <div class="card-url">https://interfaceingame.com/</div>
+          </a>
+        </div>
+      </section>
+
+      <section>
+        <h2>日本のゲームUI 解説・まとめ</h2>
+        <div class="grid">
+          <a
+            class="card"
+            href="https://gameui.matme.info/blog/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <div class="card-title">
+              <span>ゲームUIブログ</span>
+              <span class="badge">日本語</span>
+            </div>
+            <p class="card-desc">
+              国内モバイルゲームやオンラインゲームを中心に、UIの構造・画面遷移・デザイン上の工夫を日本語で詳しく解説しているブログ。
+            </p>
+            <div class="card-url">https://gameui.matme.info/blog/</div>
+          </a>
+        </div>
+      </section>
+
+      <section>
+        <h2>デザイン・コンセプト参考（汎用）</h2>
+        <div class="grid">
+          <a
+            class="card"
+            href="https://dribbble.com/search/game-ui"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <div class="card-title">
+              <span>Dribbble — Game UI</span>
+              <span class="badge">コンセプト</span>
+            </div>
+            <p class="card-desc">
+              世界中のUIデザイナーによるゲームUIのコンセプト作品・ボタンやHUDのビジュアル表現を探したいときに便利。
+            </p>
+            <div class="card-url">https://dribbble.com/search/game-ui</div>
+          </a>
+
+          <a
+            class="card"
+            href="https://www.behance.net/search/projects/game%20ui"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <div class="card-title">
+              <span>Behance — Game UI</span>
+              <span class="badge">ケーススタディ</span>
+            </div>
+            <p class="card-desc">
+              ゲーム1作品を通したUIデザインの設計プロセス・トンマナ統一・アイコン群などのまとまった制作事例を探せます。
+            </p>
+            <div class="card-url">https://www.behance.net/search/projects/game%20ui</div>
+          </a>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

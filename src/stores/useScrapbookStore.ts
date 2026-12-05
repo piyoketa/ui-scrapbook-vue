@@ -41,6 +41,18 @@ const sourceMap = computed(() => new Map(bundle.value.sources.map((s) => [s.id, 
 
 const themeTree = computed(() => buildThemeTree(bundle.value.themes, bundle.value.scraps))
 
+const themeCountMap = computed(() => {
+  const map = new Map<string, number>()
+  function walk(nodes: typeof themeTree.value) {
+    for (const n of nodes) {
+      map.set(n.id, n.totalCount)
+      walk(n.children)
+    }
+  }
+  walk(themeTree.value)
+  return map
+})
+
 const filteredScraps = computed(() => {
   const themeIds = selectedThemeId.value
     ? getDescendantThemeIds(bundle.value.themes, selectedThemeId.value)
@@ -268,6 +280,7 @@ export function useScrapbookStore() {
     searchQuery,
     pixelatedMode,
     themeMap,
+    themeCountMap,
     gameMap,
     sourceMap,
     themeTree,

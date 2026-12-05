@@ -4,8 +4,8 @@ import {
   BookOpen,
   Check,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
-  Copy,
   Edit3,
   Eye,
   Link2,
@@ -16,11 +16,11 @@ import { useScrapbookStore } from '../stores/useScrapbookStore'
 import type { ThemeItem } from '../types/scrapbook'
 import { parseMarkdownBlocks } from '../utils/markdown'
 import { getAllScrapAnnotations } from '../utils/scrapStates'
-import { getDescendantThemeIds } from '../utils/tree'
 
 const {
   bundle,
   themeMap,
+  themeCountMap,
   selectedThemeId,
   canEdit,
   saving,
@@ -34,34 +34,38 @@ const justSaved = ref(false)
 const justCopiedResearch = ref(false)
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
 
-// Find the root UI element corresponding to the selected theme
-const activeElementTheme = computed<ThemeItem | null>(() => {
+const currentTheme = computed<ThemeItem | null>(() => {
   if (!selectedThemeId.value) return null
-  let curr = themeMap.value.get(selectedThemeId.value)
+  return themeMap.value.get(selectedThemeId.value) ?? null
+})
+
+const breadcrumbs = computed<ThemeItem[]>(() => {
+  if (!currentTheme.value) return []
+  const list: ThemeItem[] = []
+  let curr: ThemeItem | undefined = currentTheme.value
   const visited = new Set<string>()
   while (curr && !visited.has(curr.id)) {
     visited.add(curr.id)
-    if (curr.kind === 'element' || !curr.parentId) {
-      return curr
-    }
-    curr = themeMap.value.get(curr.parentId)
+    list.unshift(curr)
+    curr = curr.parentId ? themeMap.value.get(curr.parentId) : undefined
   }
-  return null
+  return list
 })
 
-const childThemes = computed(() => {
-  if (!activeElementTheme.value) return []
-  const allowed = getDescendantThemeIds(bundle.value.themes, activeElementTheme.value.id)
-  return bundle.value.themes.filter((t) => allowed.has(t.id) && t.id !== activeElementTheme.value!.id)
+const directChildren = computed(() => {
+  if (!currentTheme.value) return []
+  return bundle.value.themes
+    .filter((t) => t.parentId === currentTheme.value!.id)
+    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'ja'))
 })
 
 const storedNote = computed(() => {
-  if (!activeElementTheme.value) return ''
-  return bundle.value.notes?.[activeElementTheme.value.id] ?? ''
+  if (!currentTheme.value) return ''
+  return bundle.value.notes?.[currentTheme.value.id] ?? ''
 })
 
 watch(
-  () => activeElementTheme.value?.id,
+  () => currentTheme.value?.id,
   () => {
     editing.value = false
     draftText.value = storedNote.value
@@ -81,9 +85,14 @@ const blocks = computed(() =>
 
 const isDirty = computed(() => draftText.value !== storedNote.value)
 
+function getThemeCount(themeId: string | null): number {
+  if (!themeId) return 0
+  return themeCountMap.value.get(themeId) ?? 0
+}
+
 async function handleSave() {
-  if (!activeElementTheme.value || !canEdit.value) return
-  await saveElementNote(activeElementTheme.value.id, draftText.value)
+  if (!currentTheme.value || !canEdit.value) return
+  await saveElementNote(currentTheme.value.id, draftText.value)
   editing.value = false
   justSaved.value = true
   setTimeout(() => {
@@ -121,47 +130,38 @@ function insertThemeLink(theme: ThemeItem) {
 
 function handleLinkClick(themeId: string | null) {
   if (!themeId) return
-  selectedThemeId.value = selectedThemeId.value === themeId ? null : themeId
+  selectedThemeId.value = themeId
 }
 
 async function copyForDeepResearch() {
-  if (!activeElementTheme.value) return
-  const elTheme = activeElementTheme.value
+  if (!currentTheme.value) return
+  const target = currentTheme.value
   const lines: string[] = [
-    `# UI要素「${elTheme.name}」の分析サマリ（DeepResearch用）`,
+    `# 「${target.name}」の分析サマリ`,
     '',
     '## 現在の知見メモ',
     storedNote.value.trim() || '（メモ未記入）',
     '',
-    '## 収集済みの観点・手段と実例コメント',
+    '## 配下の項目と収集済み実例',
   ]
 
-  const perspectives = bundle.value.themes.filter((t) => t.parentId === elTheme.id)
-  for (const p of perspectives) {
-    lines.push(`### 観点: ${p.name}`)
-    const methods = bundle.value.themes.filter((t) => t.parentId === p.id)
-    if (methods.length === 0) {
-      lines.push('- （手段タグ未登録）')
-      continue
-    }
-    for (const m of methods) {
-      const comments: string[] = []
-      for (const scrap of bundle.value.scraps) {
-        for (const ann of getAllScrapAnnotations(scrap)) {
-          if (ann.themeIds.includes(m.id) && ann.comment.trim()) {
-            comments.push(`  - [${scrap.title}] ${ann.comment.trim()}`)
-          }
+  const children = bundle.value.themes.filter((t) => t.parentId === target.id)
+  for (const child of children) {
+    const count = getThemeCount(child.id)
+    lines.push(`- ${child.name}（${count}件）`)
+    for (const scrap of bundle.value.scraps) {
+      for (const ann of getAllScrapAnnotations(scrap)) {
+        if (ann.themeIds.includes(child.id) && ann.comment.trim()) {
+          lines.push(`  - [${scrap.title}] ${ann.comment.trim()}`)
         }
       }
-      lines.push(`- 手段「${m.name}」（実例 ${comments.length}件）`)
-      lines.push(...comments)
     }
-    lines.push('')
   }
 
   lines.push(
+    '',
     '---',
-    `上記の「${elTheme.name}」に関するUIデザインの分析について、不足している評価観点や具体的な表現手段があれば提案・調査してください。`
+    `上記の「${target.name}」に関するゲームUI分析について、不足している観点や具体的な表現手段があれば提案してください。`
   )
 
   await navigator.clipboard.writeText(lines.join('\n'))
@@ -174,26 +174,30 @@ async function copyForDeepResearch() {
 
 <template>
   <section
-    v-if="activeElementTheme"
+    v-if="currentTheme"
     class="mb-5 overflow-hidden rounded-xl border border-[#252d40] bg-[#121722]"
   >
-    <!-- Header Bar -->
+    <!-- Header Bar with Breadcrumbs -->
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#202738] bg-[#151b28] px-4 py-2.5">
-      <div class="flex items-center gap-2">
-        <BookOpen class="h-4 w-4 text-indigo-400" />
-        <button
-          type="button"
-          class="text-xs font-bold text-slate-100 hover:text-indigo-300"
-          @click="selectedThemeId = activeElementTheme.id"
-          title="このUI要素全体で絞り込む"
-        >
-          {{ activeElementTheme.name }} — 知見メモ
-        </button>
-        <span
-          v-if="selectedThemeId && selectedThemeId !== activeElementTheme.id"
-          class="rounded-full border border-indigo-400/40 bg-indigo-500/15 px-2 py-0.5 text-[10px] font-medium text-indigo-200"
-        >
-          絞り込み中: {{ themeMap.get(selectedThemeId)?.name }}
+      <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+        <BookOpen class="h-4 w-4 shrink-0 text-indigo-400" />
+        <template v-for="(crumb, idx) in breadcrumbs" :key="crumb.id">
+          <ChevronRight v-if="idx > 0" class="h-3.5 w-3.5 shrink-0 text-slate-600" />
+          <button
+            type="button"
+            class="text-xs font-bold transition truncate max-w-[200px]"
+            :class="
+              crumb.id === currentTheme.id
+                ? 'text-slate-100'
+                : 'text-slate-400 hover:text-indigo-300'
+            "
+            @click="selectedThemeId = crumb.id"
+          >
+            {{ crumb.name }}
+          </button>
+        </template>
+        <span class="ml-1 rounded-full bg-[#1d2434] px-2 py-0.5 text-[10px] text-slate-400">
+          知見メモ
         </span>
       </div>
 
@@ -201,12 +205,12 @@ async function copyForDeepResearch() {
         <button
           type="button"
           class="inline-flex items-center gap-1 rounded-lg border border-[#2c3448] bg-[#1a202e] px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:border-indigo-400/50 hover:text-indigo-200"
-          title="DeepResearch等に渡すためのサマリMarkdownをコピー"
+          title="分析用サマリMarkdownをコピー"
           @click="copyForDeepResearch"
         >
           <Check v-if="justCopiedResearch" class="h-3 w-3 text-emerald-400" />
           <Sparkles v-else class="h-3 w-3 text-amber-300" />
-          <span>{{ justCopiedResearch ? 'コピー済み' : 'DeepResearch用コピー' }}</span>
+          <span>{{ justCopiedResearch ? 'コピー済み' : 'サマリコピー' }}</span>
         </button>
 
         <template v-if="canEdit">
@@ -262,13 +266,13 @@ async function copyForDeepResearch() {
       <!-- Editor -->
       <div v-if="editing" class="space-y-3">
         <!-- Quick Theme Link Inserter -->
-        <div v-if="childThemes.length > 0" class="flex flex-wrap items-center gap-1.5">
+        <div v-if="directChildren.length > 0" class="flex flex-wrap items-center gap-1.5">
           <span class="inline-flex items-center gap-1 text-[11px] text-slate-400">
             <Link2 class="h-3 w-3" />
-            リンク挿入:
+            配下リンク挿入:
           </span>
           <button
-            v-for="t in childThemes"
+            v-for="t in directChildren"
             :key="t.id"
             type="button"
             class="rounded-md border px-2 py-0.5 text-[11px] transition"
@@ -279,7 +283,7 @@ async function copyForDeepResearch() {
             "
             @click="insertThemeLink(t)"
           >
-            + {{ t.name }}
+            + {{ t.name }} ({{ getThemeCount(t.id) }})
           </button>
         </div>
 
@@ -287,12 +291,12 @@ async function copyForDeepResearch() {
           ref="textareaRef"
           v-model="draftText"
           rows="10"
-          placeholder="Markdownで知見を記入... 例: [[立体感の出し方]] や [[ボタンの下に影を出す]] で観点・手段へリンクできます。"
+          placeholder="Markdownで知見を記入... 例: [[立体感の出し方]] や [[押下時の沈み込み・縮小]] でドリルダウンリンクを作成できます。"
           class="w-full rounded-lg border border-[#2a3347] bg-[#0d1119] p-3 font-mono text-xs leading-relaxed text-slate-200 outline-none focus:border-indigo-500/60"
         />
         <p class="text-[11px] text-slate-500">
           ヒント: <code class="text-slate-300">[[観点名]]</code> や
-          <code class="text-slate-300">[[手段名]]</code> と書くと、クリックでその切り抜きだけに絞り込めるリンクになります。
+          <code class="text-slate-300">[[手段名]]</code> と書くと、件数付きのドリルダウンリンクになります。
         </p>
       </div>
 
@@ -322,14 +326,27 @@ async function copyForDeepResearch() {
                   :class="
                     seg.themeId && selectedThemeId === seg.themeId
                       ? 'border-indigo-400 bg-indigo-500/30 text-white'
-                      : seg.themeId
-                        ? 'border-indigo-500/35 bg-indigo-500/15 text-indigo-200 hover:border-indigo-400 hover:bg-indigo-500/25'
-                        : 'border-slate-600/40 bg-slate-800/40 text-slate-400 cursor-default'
+                      : seg.themeId && getThemeCount(seg.themeId) > 0
+                        ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-200 hover:border-indigo-400 hover:bg-indigo-500/25'
+                        : seg.themeId
+                          ? 'border-[#2c3448] bg-[#181e2c] text-slate-400 hover:border-slate-500 hover:text-slate-200'
+                          : 'border-slate-600/40 bg-slate-800/40 text-slate-500 cursor-default'
                   "
                   @click="handleLinkClick(seg.themeId)"
                 >
                   <Link2 class="h-2.5 w-2.5" />
                   <span>{{ seg.label }}</span>
+                  <span
+                    v-if="seg.themeId"
+                    class="rounded-full px-1.5 py-0 text-[10px] tabular-nums"
+                    :class="
+                      getThemeCount(seg.themeId) > 0
+                        ? 'bg-indigo-500/25 text-indigo-100'
+                        : 'bg-black/30 text-slate-500'
+                    "
+                  >
+                    {{ getThemeCount(seg.themeId) }}
+                  </span>
                 </button>
                 <span v-else>{{ seg.text }}</span>
               </template>
@@ -352,14 +369,27 @@ async function copyForDeepResearch() {
                     :class="
                       seg.themeId && selectedThemeId === seg.themeId
                         ? 'border-indigo-400 bg-indigo-500/30 text-white'
-                        : seg.themeId
-                          ? 'border-indigo-500/35 bg-indigo-500/15 text-indigo-200 hover:border-indigo-400 hover:bg-indigo-500/25'
-                          : 'border-slate-600/40 bg-slate-800/40 text-slate-400 cursor-default'
+                        : seg.themeId && getThemeCount(seg.themeId) > 0
+                          ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-200 hover:border-indigo-400 hover:bg-indigo-500/25'
+                          : seg.themeId
+                            ? 'border-[#2c3448] bg-[#181e2c] text-slate-400 hover:border-slate-500 hover:text-slate-200'
+                            : 'border-slate-600/40 bg-slate-800/40 text-slate-500 cursor-default'
                     "
                     @click="handleLinkClick(seg.themeId)"
                   >
                     <Link2 class="h-2.5 w-2.5" />
                     <span>{{ seg.label }}</span>
+                    <span
+                      v-if="seg.themeId"
+                      class="rounded-full px-1.5 py-0 text-[10px] tabular-nums"
+                      :class="
+                        getThemeCount(seg.themeId) > 0
+                          ? 'bg-indigo-500/25 text-indigo-100'
+                          : 'bg-black/30 text-slate-500'
+                      "
+                    >
+                      {{ getThemeCount(seg.themeId) }}
+                    </span>
                   </button>
                   <span v-else>{{ seg.text }}</span>
                 </template>
@@ -386,14 +416,27 @@ async function copyForDeepResearch() {
                   :class="
                     seg.themeId && selectedThemeId === seg.themeId
                       ? 'border-indigo-400 bg-indigo-500/30 text-white'
-                      : seg.themeId
-                        ? 'border-indigo-500/35 bg-indigo-500/15 text-indigo-200 hover:border-indigo-400 hover:bg-indigo-500/25'
-                        : 'border-slate-600/40 bg-slate-800/40 text-slate-400 cursor-default'
+                      : seg.themeId && getThemeCount(seg.themeId) > 0
+                        ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-200 hover:border-indigo-400 hover:bg-indigo-500/25'
+                        : seg.themeId
+                          ? 'border-[#2c3448] bg-[#181e2c] text-slate-400 hover:border-slate-500 hover:text-slate-200'
+                          : 'border-slate-600/40 bg-slate-800/40 text-slate-500 cursor-default'
                   "
                   @click="handleLinkClick(seg.themeId)"
                 >
                   <Link2 class="h-2.5 w-2.5" />
                   <span>{{ seg.label }}</span>
+                  <span
+                    v-if="seg.themeId"
+                    class="rounded-full px-1.5 py-0 text-[10px] tabular-nums"
+                    :class="
+                      getThemeCount(seg.themeId) > 0
+                        ? 'bg-indigo-500/25 text-indigo-100'
+                        : 'bg-black/30 text-slate-500'
+                    "
+                  >
+                    {{ getThemeCount(seg.themeId) }}
+                  </span>
                 </button>
                 <span v-else>{{ seg.text }}</span>
               </template>
@@ -402,7 +445,7 @@ async function copyForDeepResearch() {
         </div>
 
         <div v-else class="flex items-center justify-between text-xs text-slate-400">
-          <span>このUI要素の知見メモはまだありません。</span>
+          <span>「{{ currentTheme.name }}」の知見メモはまだありません。</span>
           <button
             v-if="canEdit"
             type="button"

@@ -20,6 +20,7 @@ import {
 import { useScrapbookStore } from '../stores/useScrapbookStore'
 import type { AnnotationItem, CropRect, ScrapItem, ScrapStateItem, SourceItem, SourceKind } from '../types/scrapbook'
 import { getAllScrapAnnotations, getScrapStates } from '../utils/scrapStates'
+import TweetEmbed from './TweetEmbed.vue'
 
 const props = defineProps<{
   sourceId: string
@@ -472,6 +473,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
               </div>
             </div>
           </aside>
+        </div>
+
+        <!-- X (Twitter) Embed Preview when tweetUrl is present -->
+        <div v-if="source.origin.tweetUrl" class="space-y-2">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-sky-300/90">
+            X (Twitter) 埋め込みプレビュー
+          </h3>
+          <TweetEmbed :tweet-url="source.origin.tweetUrl" />
         </div>
 
         <!-- Edit Form or Read-only Metadata -->

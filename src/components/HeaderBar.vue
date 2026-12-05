@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   BookOpen,
+  ExternalLink,
   Eye,
   FolderTree,
   Grid,
@@ -11,6 +12,8 @@ import {
   X,
 } from 'lucide-vue-next'
 import { useScrapbookStore } from '../stores/useScrapbookStore'
+
+const referencesUrl = `${import.meta.env.BASE_URL}references.html`
 
 const emit = defineEmits<{
   openNewScrap: []
@@ -81,6 +84,15 @@ const {
 
       <!-- Actions -->
       <div class="flex items-center gap-2">
+        <a
+          :href="referencesUrl"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-[#262d3d] bg-[#161b26] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:border-indigo-400/50 hover:text-indigo-200"
+          title="外部ゲームUIリファレンスリンク集を開く"
+        >
+          <ExternalLink class="h-3.5 w-3.5 text-indigo-400" />
+          <span class="hidden sm:inline">参考サイト集</span>
+        </a>
+
         <button
           type="button"
           class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition"

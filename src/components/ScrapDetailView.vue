@@ -6,14 +6,19 @@ import {
   ExternalLink,
   Film,
   Gamepad2,
+  Globe,
   MessageSquareQuote,
+  Plus,
   Save,
   Trash2,
 } from 'lucide-vue-next'
 import { useScrapbookStore } from '../stores/useScrapbookStore'
 import type { AnnotationItem, ScrapItem } from '../types/scrapbook'
 import { getScrapStates } from '../utils/scrapStates'
+import { getThemePathLabels } from '../utils/tree'
 import CalloutCanvas from './CalloutCanvas.vue'
+import CalloutMemoCard from './CalloutMemoCard.vue'
+import TweetEmbed from './TweetEmbed.vue'
 
 const props = defineProps<{
   scrapId: string
@@ -28,6 +33,7 @@ const {
   bundle,
   sourceMap,
   gameMap,
+  themeMap,
   canEdit,
   saving,
   updateScrap,
@@ -69,6 +75,68 @@ const source = computed(() =>
 const game = computed(() =>
   source.value?.gameId ? gameMap.value.get(source.value.gameId) : undefined
 )
+
+const isTweetScrap = computed(
+  () =>
+    draft.value?.kind === 'tweet' ||
+    (!activeState.value?.crop.file && Boolean(source.value?.origin.tweetUrl))
+)
+
+const tweetEditingId = ref<string | null>(null)
+const tweetActiveId = ref<string | null>(null)
+
+const flatThemeOptions = computed(() =>
+  bundle.value.themes
+    .map((t) => ({
+      id: t.id,
+      label: getThemePathLabels(bundle.value.themes, t.id).join(' / '),
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'ja'))
+)
+
+function addTweetAnnotation() {
+  if (!draft.value || !canEdit.value) return
+  const newAnn: AnnotationItem = {
+    id: `ann-${Date.now().toString(36)}`,
+    type: 'point',
+    x: 0.5,
+    y: 0.5,
+    comment: '',
+    themeIds: [],
+    createdAt: new Date().toISOString(),
+  }
+  onUpdateAnnotations([...draft.value.annotations, newAnn])
+  tweetActiveId.value = newAnn.id
+  tweetEditingId.value = newAnn.id
+}
+
+function updateTweetComment(annId: string, comment: string) {
+  if (!draft.value) return
+  onUpdateAnnotations(
+    draft.value.annotations.map((ann) => (ann.id === annId ? { ...ann, comment } : ann))
+  )
+}
+
+function toggleTweetTheme(annId: string, themeId: string) {
+  if (!draft.value) return
+  onUpdateAnnotations(
+    draft.value.annotations.map((ann) => {
+      if (ann.id !== annId) return ann
+      const exists = ann.themeIds.includes(themeId)
+      return {
+        ...ann,
+        themeIds: exists ? ann.themeIds.filter((id) => id !== themeId) : [...ann.themeIds, themeId],
+      }
+    })
+  )
+}
+
+function removeTweetAnnotation(annId: string) {
+  if (!draft.value) return
+  onUpdateAnnotations(draft.value.annotations.filter((ann) => ann.id !== annId))
+  if (tweetActiveId.value === annId) tweetActiveId.value = null
+  if (tweetEditingId.value === annId) tweetEditingId.value = null
+}
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -177,7 +245,11 @@ onBeforeUnmount(() => {
             </h2>
 
             <span class="rounded bg-[#1e2434] px-2 py-0.5 text-[11px] text-slate-400">
-              {{ activeState?.crop.width ?? draft.crop.width }} × {{ activeState?.crop.height ?? draft.crop.height }} px
+              {{
+                isTweetScrap
+                  ? 'X (Tweet) 埋め込み'
+                  : `${activeState?.crop.width ?? draft.crop.width} × ${activeState?.crop.height ?? draft.crop.height} px`
+              }}
             </span>
           </div>
 
@@ -270,8 +342,69 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <!-- Body: CalloutCanvas -->
-      <div>
+      <!-- Body: Tweet Embed + Memo List OR CalloutCanvas -->
+      <div v-if="isTweetScrap && source?.origin.tweetUrl" class="grid grid-cols-1 gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(360px,580px)_1fr]">
+        <div class="space-y-3">
+          <TweetEmbed :tweet-url="source.origin.tweetUrl" />
+          <a
+            v-if="source.origin.webUrl"
+            :href="source.origin.webUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="flex items-center justify-between rounded-xl border border-[#242b3c] bg-[#161b26] px-4 py-3 text-xs text-emerald-300 hover:border-emerald-400/50"
+          >
+            <span class="inline-flex items-center gap-2 truncate">
+              <Globe class="h-4 w-4 shrink-0" />
+              <span class="truncate">解説記事を開く: {{ source.origin.webUrl }}</span>
+            </span>
+            <ExternalLink class="h-3.5 w-3.5 shrink-0" />
+          </a>
+        </div>
+
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              分析メモ・観点/手段タグ ({{ draft.annotations.length }}件)
+            </h3>
+            <button
+              v-if="canEdit"
+              type="button"
+              class="inline-flex items-center gap-1 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-1 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25"
+              @click="addTweetAnnotation"
+            >
+              <Plus class="h-3.5 w-3.5" />
+              <span>メモを追加</span>
+            </button>
+          </div>
+
+          <div v-if="draft.annotations.length === 0" class="rounded-xl border border-dashed border-[#2a3347] p-6 text-center text-xs text-slate-400">
+            まだメモがありません。「メモを追加」からこの動画の工夫を記録できます。
+          </div>
+
+          <div class="space-y-3">
+            <CalloutMemoCard
+              v-for="(ann, idx) in draft.annotations"
+              :key="ann.id"
+              :annotation="ann"
+              :index="idx + 1"
+              :is-highlighted="tweetActiveId === ann.id"
+              :is-editing="tweetEditingId === ann.id"
+              :can-edit="canEdit"
+              :themes="bundle.themes"
+              :theme-map="themeMap"
+              :flat-theme-options="flatThemeOptions"
+              @hover="() => {}"
+              @select="(id) => (tweetActiveId = id)"
+              @toggle-edit="(id) => (tweetEditingId = tweetEditingId === id ? null : id)"
+              @remove="removeTweetAnnotation"
+              @update-comment="updateTweetComment"
+              @toggle-theme="toggleTweetTheme"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div v-else>
         <CalloutCanvas
           :scrap="draft"
           :state="activeState"

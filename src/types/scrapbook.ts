@@ -58,6 +58,7 @@ export interface ScrapStateItem {
 export interface ScrapItem {
   id: string
   title: string
+  kind?: 'image' | 'tweet'
   sourceId: string
   elementIds?: string[]
   crop: ScrapCropMeta
