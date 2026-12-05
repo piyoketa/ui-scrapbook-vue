@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { ExternalLink, Film, Gamepad2, Image as ImageIcon, MessageCircle, MessageSquareQuote } from 'lucide-vue-next'
 import { useScrapbookStore } from '../stores/useScrapbookStore'
 import type { ScrapItem } from '../types/scrapbook'
+import { getAllScrapAnnotations, getAllScrapThemeIds, getScrapStates } from '../utils/scrapStates'
 import { getDescendantThemeIds } from '../utils/tree'
 
 const props = defineProps<{
@@ -29,25 +30,25 @@ const game = computed(() =>
   source.value?.gameId ? gameMap.value.get(source.value.gameId) : undefined
 )
 
-const uniqueThemeIds = computed(() => {
-  const set = new Set<string>()
-  for (const ann of props.scrap.annotations) {
-    for (const tid of ann.themeIds) {
-      set.add(tid)
-    }
-  }
-  return Array.from(set)
-})
+const states = computed(() => getScrapStates(props.scrap))
+const activeStateId = ref<string>(states.value[0]?.id ?? 'default')
+const activeState = computed(
+  () => states.value.find((s) => s.id === activeStateId.value) ?? states.value[0]
+)
+
+const allAnnotations = computed(() => getAllScrapAnnotations(props.scrap))
+const uniqueThemeIds = computed(() => getAllScrapThemeIds(props.scrap))
 
 const highlightedExcerpt = computed(() => {
+  const stateAnns = activeState.value?.annotations ?? []
   if (!selectedThemeId.value) {
-    return props.scrap.annotations[0]?.comment ?? ''
+    return stateAnns[0]?.comment ?? allAnnotations.value[0]?.comment ?? ''
   }
   const allowed = getDescendantThemeIds(bundle.value.themes, selectedThemeId.value)
-  const matched = props.scrap.annotations.find((a) =>
-    a.themeIds.some((tid) => allowed.has(tid))
-  )
-  return matched?.comment ?? props.scrap.annotations[0]?.comment ?? ''
+  const matchedInState = stateAnns.find((a) => a.themeIds.some((tid) => allowed.has(tid)))
+  if (matchedInState) return matchedInState.comment
+  const matchedAny = allAnnotations.value.find((a) => a.themeIds.some((tid) => allowed.has(tid)))
+  return matchedAny?.comment ?? stateAnns[0]?.comment ?? ''
 })
 
 const sourceBadgeLabel = computed(() => {
@@ -72,12 +73,34 @@ const sourceIcon = computed(() => {
     <!-- Preview Area -->
     <div class="checker-stage relative flex h-48 items-center justify-center overflow-hidden p-4 border-b border-[#222838]">
       <img
-        :src="getScrapImageUrl(scrap)"
-        :alt="scrap.title"
+        :src="getScrapImageUrl(scrap, activeState)"
+        :alt="`${scrap.title} (${activeState?.label ?? ''})`"
         loading="lazy"
         class="max-h-full max-w-full object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,0.65)] transition duration-200 group-hover:scale-[1.03]"
         :class="{ pixelated: pixelatedMode }"
       />
+
+      <!-- State Switcher Pills (when multiple states exist) -->
+      <div
+        v-if="states.length > 1"
+        class="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full border border-[#2c3448] bg-[#0e121a]/90 p-0.5 backdrop-blur"
+        @click.stop
+      >
+        <button
+          v-for="st in states"
+          :key="st.id"
+          type="button"
+          class="rounded-full px-2 py-0.5 text-[10px] font-medium transition whitespace-nowrap"
+          :class="
+            activeState?.id === st.id
+              ? 'bg-indigo-500 text-white shadow-sm'
+              : 'text-slate-300 hover:bg-[#1c2333] hover:text-white'
+          "
+          @click="activeStateId = st.id"
+        >
+          {{ st.label }}
+        </button>
+      </div>
 
       <!-- Top-left source badge -->
       <button
@@ -96,7 +119,7 @@ const sourceIcon = computed(() => {
         class="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-pink-500/30 bg-[#121620]/90 px-2 py-0.5 text-[11px] font-semibold text-pink-300 backdrop-blur"
       >
         <MessageCircle class="h-3 w-3" />
-        <span>{{ scrap.annotations.length }}</span>
+        <span>{{ allAnnotations.length }}</span>
       </div>
     </div>
 
@@ -137,7 +160,7 @@ const sourceIcon = computed(() => {
       </div>
 
       <div class="mt-auto flex items-center justify-between pt-3 text-[11px] text-slate-500">
-        <span>{{ scrap.crop.width }} × {{ scrap.crop.height }} px</span>
+        <span>{{ activeState?.crop.width ?? scrap.crop.width }} × {{ activeState?.crop.height ?? scrap.crop.height }} px</span>
         <button
           type="button"
           class="inline-flex items-center gap-1 text-slate-400 hover:text-indigo-300"

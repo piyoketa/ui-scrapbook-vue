@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { FolderOpen, Plus } from 'lucide-vue-next'
 import { useScrapbookStore } from '../stores/useScrapbookStore'
 import { getThemePathLabels } from '../utils/tree'
+import ElementNotePanel from './ElementNotePanel.vue'
 import ScrapCard from './ScrapCard.vue'
 
 const emit = defineEmits<{
@@ -49,6 +50,9 @@ const activeHeaderTitle = computed(() => {
         </p>
       </div>
     </div>
+
+    <!-- UI Element Markdown Note Panel -->
+    <ElementNotePanel />
 
     <!-- Loading / Error -->
     <div

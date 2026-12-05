@@ -47,19 +47,32 @@ export interface ScrapCropMeta extends ImageMeta {
   rectInSource?: CropRect | null
 }
 
+export interface ScrapStateItem {
+  id: string
+  label: string
+  sourceId?: string
+  crop: ScrapCropMeta
+  annotations: AnnotationItem[]
+}
+
 export interface ScrapItem {
   id: string
   title: string
   sourceId: string
+  elementIds?: string[]
   crop: ScrapCropMeta
   annotations: AnnotationItem[]
+  states?: ScrapStateItem[]
   createdAt: string
   updatedAt: string
 }
 
+export type ThemeKind = 'element' | 'perspective' | 'method'
+
 export interface ThemeItem {
   id: string
   name: string
+  kind?: ThemeKind
   parentId: string | null
   order: number
 }
@@ -76,6 +89,7 @@ export interface ScrapbookBundle {
   games: GameItem[]
   sources: SourceItem[]
   scraps: ScrapItem[]
+  notes?: Record<string, string>
 }
 
 export interface ThemeTreeNode extends ThemeItem {

@@ -2,11 +2,13 @@ import { computed, ref } from 'vue'
 import type {
   GameItem,
   ScrapItem,
+  ScrapStateItem,
   ScrapbookBundle,
   SourceItem,
   SourceKind,
   ThemeItem,
 } from '../types/scrapbook'
+import { getAllScrapAnnotations, getAllScrapThemeIds, getScrapStates } from '../utils/scrapStates'
 import { buildThemeTree, getDescendantThemeIds } from '../utils/tree'
 
 const isDevBuild = import.meta.env.DEV
@@ -58,13 +60,14 @@ const filteredScraps = computed(() => {
     }
 
     if (themeIds) {
-      const hasMatchingAnnotation = scrap.annotations.some((ann) =>
-        ann.themeIds.some((tid) => themeIds.has(tid))
-      )
-      if (!hasMatchingAnnotation) return false
+      const scrapThemeIds = getAllScrapThemeIds(scrap)
+      const hasMatchingTheme = scrapThemeIds.some((tid) => themeIds.has(tid))
+      if (!hasMatchingTheme) return false
     }
 
     if (q) {
+      const allAnnotations = getAllScrapAnnotations(scrap)
+      const allStates = getScrapStates(scrap)
       const haystack = [
         scrap.title,
         source?.title ?? '',
@@ -72,10 +75,9 @@ const filteredScraps = computed(() => {
         source?.origin.tweetUrl ?? '',
         source?.origin.localVideoPath ?? '',
         game?.title ?? '',
-        ...scrap.annotations.map((a) => a.comment),
-        ...scrap.annotations.flatMap((a) =>
-          a.themeIds.map((tid) => themeMap.value.get(tid)?.name ?? '')
-        ),
+        ...allStates.map((s) => s.label),
+        ...allAnnotations.map((a) => a.comment),
+        ...getAllScrapThemeIds(scrap).map((tid) => themeMap.value.get(tid)?.name ?? ''),
       ]
         .join(' ')
         .toLowerCase()
@@ -190,7 +192,10 @@ async function createScrap(scrap: ScrapItem, cropDataUrl: string): Promise<Scrap
   }
 }
 
-async function updateScrap(scrap: ScrapItem): Promise<ScrapItem> {
+async function updateScrap(
+  scrap: ScrapItem,
+  stateCrops?: Array<{ stateId: string; dataUrl: string }>
+): Promise<ScrapItem> {
   if (!isDevBuild) throw new Error('Read-only mode')
   saving.value = true
   try {
@@ -198,7 +203,7 @@ async function updateScrap(scrap: ScrapItem): Promise<ScrapItem> {
       `/__api/scraps/${encodeURIComponent(scrap.id)}`,
       {
         method: 'PUT',
-        body: JSON.stringify({ scrap }),
+        body: JSON.stringify({ scrap, stateCrops }),
       }
     )
     bundle.value = res.bundle
@@ -222,8 +227,25 @@ async function deleteScrap(scrapId: string) {
   }
 }
 
-function getScrapImageUrl(scrap: ScrapItem): string {
-  return `${import.meta.env.BASE_URL}data/scraps/${encodeURIComponent(scrap.id)}/${encodeURIComponent(scrap.crop.file)}`
+async function saveElementNote(themeId: string, content: string) {
+  if (!isDevBuild) return
+  saving.value = true
+  try {
+    bundle.value = await requestJson<ScrapbookBundle>(
+      `/__api/notes/${encodeURIComponent(themeId)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ content }),
+      }
+    )
+  } finally {
+    saving.value = false
+  }
+}
+
+function getScrapImageUrl(scrap: ScrapItem, state?: ScrapStateItem): string {
+  const file = state?.crop.file ?? scrap.crop.file
+  return `${import.meta.env.BASE_URL}data/scraps/${encodeURIComponent(scrap.id)}/${encodeURIComponent(file)}`
 }
 
 function getSourceImageUrl(source: SourceItem): string | null {
@@ -253,6 +275,7 @@ export function useScrapbookStore() {
     loadBundle,
     saveThemes,
     saveGames,
+    saveElementNote,
     createSource,
     updateSource,
     createScrap,

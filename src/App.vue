@@ -4,15 +4,15 @@ import { useScrapbookStore } from './stores/useScrapbookStore'
 import HeaderBar from './components/HeaderBar.vue'
 import ThemeSidebar from './components/ThemeSidebar.vue'
 import ScrapGrid from './components/ScrapGrid.vue'
-import ScrapDetailModal from './components/ScrapDetailModal.vue'
-import SourceModal from './components/SourceModal.vue'
+import ScrapDetailView from './components/ScrapDetailView.vue'
+import SourceView from './components/SourceView.vue'
 import NewScrapModal from './components/NewScrapModal.vue'
 import ThemeManagerModal from './components/ThemeManagerModal.vue'
 
 const { loadBundle } = useScrapbookStore()
 
 const activeScrapId = ref<string | null>(null)
-const activeSourceModal = ref<{ sourceId: string; highlightScrapId?: string | null } | null>(
+const activeSourcePage = ref<{ sourceId: string; highlightScrapId?: string | null } | null>(
   null
 )
 const showNewScrapModal = ref(false)
@@ -24,16 +24,24 @@ onMounted(() => {
 })
 
 function openDetail(scrapId: string) {
-  activeSourceModal.value = null
+  activeSourcePage.value = null
   activeScrapId.value = scrapId
+  window.scrollTo({ top: 0 })
 }
 
 function openSource(sourceId: string, highlightScrapId?: string) {
-  activeSourceModal.value = { sourceId, highlightScrapId }
+  activeSourcePage.value = { sourceId, highlightScrapId }
+  window.scrollTo({ top: 0 })
+}
+
+function backToList() {
+  activeSourcePage.value = null
+  activeScrapId.value = null
+  window.scrollTo({ top: 0 })
 }
 
 function openNewScrap(initialSourceId: string | null = null) {
-  activeSourceModal.value = null
+  activeSourcePage.value = null
   newScrapInitialSourceId.value = initialSourceId
   showNewScrapModal.value = true
 }
@@ -42,6 +50,7 @@ function onScrapCreated(scrapId: string) {
   showNewScrapModal.value = false
   newScrapInitialSourceId.value = null
   activeScrapId.value = scrapId
+  window.scrollTo({ top: 0 })
 }
 </script>
 
@@ -52,7 +61,26 @@ function onScrapCreated(scrapId: string) {
       @open-theme-manager="showThemeManager = true"
     />
 
-    <div class="mx-auto flex max-w-[1680px] flex-col lg:flex-row">
+    <!-- Source Full-Page View -->
+    <SourceView
+      v-if="activeSourcePage"
+      :source-id="activeSourcePage.sourceId"
+      :highlight-scrap-id="activeSourcePage.highlightScrapId"
+      @back="backToList"
+      @open-scrap="openDetail"
+      @crop-from-source="(sourceId) => openNewScrap(sourceId)"
+    />
+
+    <!-- Scrap Detail Full-Page View -->
+    <ScrapDetailView
+      v-else-if="activeScrapId"
+      :scrap-id="activeScrapId"
+      @back="backToList"
+      @open-source="openSource"
+    />
+
+    <!-- Main Library View -->
+    <div v-else class="mx-auto flex max-w-[1680px] flex-col lg:flex-row">
       <ThemeSidebar />
       <ScrapGrid
         @open-detail="openDetail"
@@ -60,22 +88,6 @@ function onScrapCreated(scrapId: string) {
         @open-new-scrap="openNewScrap(null)"
       />
     </div>
-
-    <ScrapDetailModal
-      v-if="activeScrapId"
-      :scrap-id="activeScrapId"
-      @close="activeScrapId = null"
-      @open-source="openSource"
-    />
-
-    <SourceModal
-      v-if="activeSourceModal"
-      :source-id="activeSourceModal.sourceId"
-      :highlight-scrap-id="activeSourceModal.highlightScrapId"
-      @close="activeSourceModal = null"
-      @open-scrap="openDetail"
-      @crop-from-source="(sourceId) => openNewScrap(sourceId)"
-    />
 
     <NewScrapModal
       v-if="showNewScrapModal"

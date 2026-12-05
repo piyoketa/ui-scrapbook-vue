@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ChevronDown, ChevronRight, Folder, Tag } from 'lucide-vue-next'
+import { ChevronDown, ChevronRight, Compass, Folder, Layers, Tag } from 'lucide-vue-next'
 import type { ThemeTreeNode } from '../types/scrapbook'
 
 const props = defineProps<{
@@ -39,8 +39,16 @@ const expanded = ref(true)
       </button>
       <span v-else class="w-4 shrink-0" />
 
+      <Layers
+        v-if="node.kind === 'element'"
+        class="h-3.5 w-3.5 shrink-0 text-indigo-400"
+      />
+      <Compass
+        v-else-if="node.kind === 'perspective'"
+        class="h-3.5 w-3.5 shrink-0 text-amber-400/85"
+      />
       <Folder
-        v-if="node.children.length > 0"
+        v-else-if="node.children.length > 0"
         class="h-3.5 w-3.5 shrink-0 text-indigo-400/80"
       />
       <Tag v-else class="h-3 w-3 shrink-0 text-slate-500 group-hover:text-indigo-400/80" />

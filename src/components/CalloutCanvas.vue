@@ -2,12 +2,13 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Plus, ZoomIn } from 'lucide-vue-next'
 import { useScrapbookStore } from '../stores/useScrapbookStore'
-import type { AnnotationItem, ScrapItem } from '../types/scrapbook'
+import type { AnnotationItem, ScrapItem, ScrapStateItem } from '../types/scrapbook'
 import { getThemePathLabels } from '../utils/tree'
 import CalloutMemoCard from './CalloutMemoCard.vue'
 
 const props = defineProps<{
   scrap: ScrapItem
+  state?: ScrapStateItem
 }>()
 
 const emit = defineEmits<{
@@ -20,7 +21,10 @@ const stageRef = ref<HTMLElement | null>(null)
 const imgRef = ref<HTMLImageElement | null>(null)
 const cardEls = new Map<string, HTMLElement>()
 
-const activeId = ref<string | null>(props.scrap.annotations[0]?.id ?? null)
+const currentCrop = computed(() => props.state?.crop ?? props.scrap.crop)
+const currentAnnotations = computed(() => props.state?.annotations ?? props.scrap.annotations)
+
+const activeId = ref<string | null>(currentAnnotations.value[0]?.id ?? null)
 const hoveredId = ref<string | null>(null)
 const editingId = ref<string | null>(null)
 const zoomScale = ref<'fit' | 1 | 2 | 3>('fit')
@@ -40,7 +44,7 @@ interface LeaderLine {
 const leaderLines = ref<LeaderLine[]>([])
 
 const sortedAll = computed(() =>
-  [...props.scrap.annotations].sort((a, b) => a.y - b.y || a.x - b.x)
+  [...currentAnnotations.value].sort((a, b) => a.y - b.y || a.x - b.x)
 )
 
 const indexById = computed(() => {
@@ -61,20 +65,20 @@ const flatThemeOptions = computed(() =>
     .sort((a, b) => a.label.localeCompare(b.label, 'ja'))
 )
 
-const imageUrl = computed(() => getScrapImageUrl(props.scrap))
+const imageUrl = computed(() => getScrapImageUrl(props.scrap, props.state))
 
 const imageStyle = computed(() => {
   if (zoomScale.value === 'fit') {
     return {
       maxWidth: '100%',
-      maxHeight: '54vh',
+      maxHeight: '68vh',
       width: 'auto',
       height: 'auto',
     }
   }
   return {
-    width: `${props.scrap.crop.width * zoomScale.value}px`,
-    height: `${props.scrap.crop.height * zoomScale.value}px`,
+    width: `${currentCrop.value.width * zoomScale.value}px`,
+    height: `${currentCrop.value.height * zoomScale.value}px`,
     maxWidth: 'none',
     maxHeight: 'none',
   }
@@ -177,7 +181,17 @@ onBeforeUnmount(() => {
 })
 
 watch(
-  () => [props.scrap.annotations, zoomScale.value, hoveredId.value, activeId.value, editingId.value],
+  () => props.state?.id,
+  () => {
+    activeId.value = currentAnnotations.value[0]?.id ?? null
+    editingId.value = null
+    hoveredId.value = null
+    scheduleUpdateLines()
+  }
+)
+
+watch(
+  () => [currentAnnotations.value, zoomScale.value, hoveredId.value, activeId.value, editingId.value],
   () => scheduleUpdateLines(),
   { deep: true }
 )
@@ -206,7 +220,7 @@ function handleImageClick(e: MouseEvent) {
     createdAt: new Date().toISOString(),
   }
 
-  emit('updateAnnotations', [...props.scrap.annotations, newAnn])
+  emit('updateAnnotations', [...currentAnnotations.value, newAnn])
   activeId.value = newAnn.id
   editingId.value = newAnn.id
 }
@@ -232,7 +246,7 @@ function onWindowPointerMove(e: PointerEvent) {
 
   emit(
     'updateAnnotations',
-    props.scrap.annotations.map((ann) =>
+    currentAnnotations.value.map((ann) =>
       ann.id === draggingId.value ? { ...ann, x, y } : ann
     )
   )
@@ -250,7 +264,7 @@ function onWindowPointerUp() {
 function updateComment(annId: string, comment: string) {
   emit(
     'updateAnnotations',
-    props.scrap.annotations.map((ann) =>
+    currentAnnotations.value.map((ann) =>
       ann.id === annId ? { ...ann, comment } : ann
     )
   )
@@ -259,7 +273,7 @@ function updateComment(annId: string, comment: string) {
 function toggleAnnotationTheme(annId: string, themeId: string) {
   emit(
     'updateAnnotations',
-    props.scrap.annotations.map((ann) => {
+    currentAnnotations.value.map((ann) => {
       if (ann.id !== annId) return ann
       const exists = ann.themeIds.includes(themeId)
       return {
@@ -273,7 +287,7 @@ function toggleAnnotationTheme(annId: string, themeId: string) {
 }
 
 function removeAnnotation(annId: string) {
-  const next = props.scrap.annotations.filter((ann) => ann.id !== annId)
+  const next = currentAnnotations.value.filter((ann) => ann.id !== annId)
   emit('updateAnnotations', next)
   if (activeId.value === annId) activeId.value = next[0]?.id ?? null
   if (editingId.value === annId) editingId.value = null
@@ -427,7 +441,7 @@ function removeAnnotation(annId: string) {
             </div>
           </div>
 
-          <p v-if="scrap.annotations.length === 0" class="mt-4 text-xs text-slate-400">
+          <p v-if="currentAnnotations.length === 0" class="mt-4 text-xs text-slate-400">
             {{
               canEdit
                 ? '画像内の気になる箇所をクリックするとピンが打たれ、外周にメモが表示されます'

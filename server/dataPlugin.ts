@@ -103,6 +103,7 @@ export function buildBundleFromDisk(dataDir: string): ScrapbookBundle {
   ensureDir(dataDir)
   ensureDir(path.join(dataDir, 'sources'))
   ensureDir(path.join(dataDir, 'scraps'))
+  ensureDir(path.join(dataDir, 'elements'))
 
   const themesDoc = readJsonSafe<{ themes?: ThemeItem[] }>(path.join(dataDir, 'themes.json'), {
     themes: [],
@@ -133,12 +134,23 @@ export function buildBundleFromDisk(dataDir: string): ScrapbookBundle {
   }
   scraps.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
+  const elementsDir = path.join(dataDir, 'elements')
+  const notes: Record<string, string> = {}
+  if (fs.existsSync(elementsDir)) {
+    for (const entry of fs.readdirSync(elementsDir, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith('.md')) continue
+      const themeId = entry.name.slice(0, -3)
+      notes[themeId] = fs.readFileSync(path.join(elementsDir, entry.name), 'utf-8')
+    }
+  }
+
   return {
     generatedAt: new Date().toISOString(),
     themes: themesDoc.themes ?? [],
     games: gamesDoc.games ?? [],
     sources,
     scraps,
+    notes,
   }
 }
 
@@ -224,6 +236,19 @@ export function scrapbookDataPlugin(): Plugin {
             return
           }
 
+          // PUT /notes/:themeId
+          if (method === 'PUT' && urlPath.startsWith('/notes/')) {
+            const themeId = sanitizeId(urlPath.slice('/notes/'.length))
+            const body = await readBodyJson(req)
+            const content = typeof body.content === 'string' ? body.content : ''
+            const elementsDir = path.join(dataDir, 'elements')
+            ensureDir(elementsDir)
+            fs.writeFileSync(path.join(elementsDir, `${themeId}.md`), content, 'utf-8')
+            const bundle = rebuildIndexFile(dataDir)
+            sendJson(res, 200, bundle)
+            return
+          }
+
           // POST /sources
           if (method === 'POST' && urlPath === '/sources') {
             const body = await readBodyJson(req)
@@ -303,6 +328,19 @@ export function scrapbookDataPlugin(): Plugin {
             const scrap = body.scrap as ScrapItem
             const scrapDir = path.join(dataDir, 'scraps', id)
             ensureDir(scrapDir)
+
+            if (Array.isArray(body.stateCrops) && Array.isArray(scrap.states)) {
+              for (const item of body.stateCrops as Array<{ stateId?: string; dataUrl?: string }>) {
+                if (!item.stateId || !item.dataUrl) continue
+                const targetState = scrap.states.find((s) => s.id === item.stateId)
+                if (!targetState) continue
+                const safeStateId = sanitizeId(item.stateId)
+                const { ext, buffer } = decodeBase64DataUrl(item.dataUrl)
+                const fileName = `crop-${safeStateId}.${ext}`
+                fs.writeFileSync(path.join(scrapDir, fileName), buffer)
+                targetState.crop.file = fileName
+              }
+            }
 
             const updated: ScrapItem = {
               ...scrap,

@@ -1,4 +1,5 @@
 import type { ScrapItem, ThemeItem, ThemeTreeNode } from '../types/scrapbook'
+import { getAllScrapThemeIds } from './scrapStates'
 
 export function buildThemeTree(themes: ThemeItem[], scraps: ScrapItem[]): ThemeTreeNode[] {
   const directScrapSets = new Map<string, Set<string>>()
@@ -6,10 +7,8 @@ export function buildThemeTree(themes: ThemeItem[], scraps: ScrapItem[]): ThemeT
     directScrapSets.set(t.id, new Set())
   }
   for (const scrap of scraps) {
-    for (const ann of scrap.annotations) {
-      for (const tid of ann.themeIds) {
-        directScrapSets.get(tid)?.add(scrap.id)
-      }
+    for (const tid of getAllScrapThemeIds(scrap)) {
+      directScrapSets.get(tid)?.add(scrap.id)
     }
   }
 

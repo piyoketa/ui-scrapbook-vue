@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { getAllScrapAnnotations, getScrapStates } from '../utils/scrapStates'
 import {
   Check,
   Copy,
@@ -456,7 +457,7 @@ async function saveEdits() {
             >
               <div class="checker-stage flex h-24 items-center justify-center p-2">
                 <img
-                  :src="getScrapImageUrl(item)"
+                  :src="getScrapImageUrl(item, getScrapStates(item)[0])"
                   :alt="item.title"
                   class="max-h-full max-w-full object-contain"
                   :class="{ pixelated: pixelatedMode }"
@@ -465,7 +466,10 @@ async function saveEdits() {
               <div class="p-2.5">
                 <p class="truncate text-xs font-medium text-slate-200">{{ item.title }}</p>
                 <p class="mt-0.5 text-[10px] text-slate-400">
-                  メモ {{ item.annotations.length }}件
+                  メモ {{ getAllScrapAnnotations(item).length }}件
+                  <span v-if="getScrapStates(item).length > 1" class="ml-1 text-indigo-300">
+                    ({{ getScrapStates(item).length }}状態)
+                  </span>
                 </p>
               </div>
             </button>

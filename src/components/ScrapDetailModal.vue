@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Check, ExternalLink, Film, Gamepad2, MessageSquareQuote, Save, Trash2, X } from 'lucide-vue-next'
 import { useScrapbookStore } from '../stores/useScrapbookStore'
 import type { AnnotationItem, ScrapItem } from '../types/scrapbook'
+import { getScrapStates } from '../utils/scrapStates'
 import CalloutCanvas from './CalloutCanvas.vue'
 
 const props = defineProps<{
@@ -31,13 +32,23 @@ const originalScrap = computed<ScrapItem | undefined>(() =>
 const draft = ref<ScrapItem | null>(null)
 const dirty = ref(false)
 const justSaved = ref(false)
+const activeStateId = ref<string>('default')
+
+const states = computed(() => (draft.value ? getScrapStates(draft.value) : []))
+const activeState = computed(
+  () => states.value.find((s) => s.id === activeStateId.value) ?? states.value[0]
+)
 
 watch(
   originalScrap,
   (val) => {
     if (val && (!draft.value || draft.value.id !== val.id || !dirty.value)) {
+      const isNewScrap = !draft.value || draft.value.id !== val.id
       draft.value = JSON.parse(JSON.stringify(val)) as ScrapItem
       dirty.value = false
+      if (isNewScrap) {
+        activeStateId.value = getScrapStates(draft.value)[0]?.id ?? 'default'
+      }
     }
   },
   { immediate: true }
@@ -72,7 +83,18 @@ function scheduleSave() {
 
 function onUpdateAnnotations(annotations: AnnotationItem[]) {
   if (!draft.value) return
-  draft.value = { ...draft.value, annotations }
+  if (draft.value.states && draft.value.states.length > 0 && activeState.value) {
+    const nextStates = draft.value.states.map((st) =>
+      st.id === activeState.value!.id ? { ...st, annotations } : st
+    )
+    draft.value = {
+      ...draft.value,
+      states: nextStates,
+      annotations: nextStates[0]?.annotations ?? draft.value.annotations,
+    }
+  } else {
+    draft.value = { ...draft.value, annotations }
+  }
   scheduleSave()
 }
 
@@ -142,7 +164,7 @@ onBeforeUnmount(() => {
             </h2>
 
             <span class="rounded bg-[#1e2434] px-2 py-0.5 text-[11px] text-slate-400">
-              {{ draft.crop.width }} × {{ draft.crop.height }} px
+              {{ activeState?.crop.width ?? draft.crop.width }} × {{ activeState?.crop.height ?? draft.crop.height }} px
             </span>
           </div>
 
@@ -217,9 +239,40 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
+      <!-- State Tabs (when multiple states exist) -->
+      <div
+        v-if="states.length > 1"
+        class="flex flex-wrap items-center gap-1.5 border-b border-[#232938] bg-[#11151e] px-4 py-2 sm:px-6"
+      >
+        <span class="mr-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          ステータス:
+        </span>
+        <button
+          v-for="st in states"
+          :key="st.id"
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition"
+          :class="
+            activeState?.id === st.id
+              ? 'border-indigo-400/60 bg-indigo-500/20 text-indigo-100'
+              : 'border-[#252c3e] bg-[#171c28] text-slate-300 hover:border-[#343e56] hover:text-white'
+          "
+          @click="activeStateId = st.id"
+        >
+          <span>{{ st.label }}</span>
+          <span class="rounded-full bg-black/30 px-1.5 py-0.2 text-[10px] text-slate-400">
+            {{ st.annotations.length }}
+          </span>
+        </button>
+      </div>
+
       <!-- Body: CalloutCanvas -->
       <div class="flex-1 overflow-y-auto">
-        <CalloutCanvas :scrap="draft" @update-annotations="onUpdateAnnotations" />
+        <CalloutCanvas
+          :scrap="draft"
+          :state="activeState"
+          @update-annotations="onUpdateAnnotations"
+        />
       </div>
     </div>
   </div>
