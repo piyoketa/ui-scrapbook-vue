@@ -13,14 +13,17 @@ jobs:
     steps:
       - name: Checkout App Repository
         uses: actions/checkout@v4
+
+      - name: Setup SSH key for Private Data Submodule
+        uses: webfactory/ssh-agent@v0.9.0
         with:
-          persist-credentials: false
+          ssh-private-key: ${{ secrets.SUBMODULE_DEPLOY_KEY }}
 
       - name: Checkout Private Data Submodule (latest main)
-        env:
-          SUBMODULE_TOKEN: ${{ secrets.SUBMODULE_ACCESS_TOKEN }}
         run: |
-          git -c "url.https://x-access-token:${SUBMODULE_TOKEN}@github.com/.insteadOf=https://github.com/" submodule update --init --recursive --remote
+          mkdir -p ~/.ssh
+          ssh-keyscan -H github.com >> ~/.ssh/known_hosts
+          git -c "url.git@github.com:.insteadOf=https://github.com/" submodule update --init --recursive --remote
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
