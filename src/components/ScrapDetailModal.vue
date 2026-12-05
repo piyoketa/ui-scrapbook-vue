@@ -1,0 +1,226 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Check, ExternalLink, Film, Gamepad2, MessageSquareQuote, Save, Trash2, X } from 'lucide-vue-next'
+import { useScrapbookStore } from '../stores/useScrapbookStore'
+import type { AnnotationItem, ScrapItem } from '../types/scrapbook'
+import CalloutCanvas from './CalloutCanvas.vue'
+
+const props = defineProps<{
+  scrapId: string
+}>()
+
+const emit = defineEmits<{
+  close: []
+  openSource: [sourceId: string, scrapId: string]
+}>()
+
+const {
+  bundle,
+  sourceMap,
+  gameMap,
+  canEdit,
+  saving,
+  updateScrap,
+  deleteScrap,
+} = useScrapbookStore()
+
+const originalScrap = computed<ScrapItem | undefined>(() =>
+  bundle.value.scraps.find((s) => s.id === props.scrapId)
+)
+
+const draft = ref<ScrapItem | null>(null)
+const dirty = ref(false)
+const justSaved = ref(false)
+
+watch(
+  originalScrap,
+  (val) => {
+    if (val && (!draft.value || draft.value.id !== val.id || !dirty.value)) {
+      draft.value = JSON.parse(JSON.stringify(val)) as ScrapItem
+      dirty.value = false
+    }
+  },
+  { immediate: true }
+)
+
+const source = computed(() =>
+  draft.value ? sourceMap.value.get(draft.value.sourceId) : undefined
+)
+const game = computed(() =>
+  source.value?.gameId ? gameMap.value.get(source.value.gameId) : undefined
+)
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null
+
+async function persistDraft() {
+  if (!draft.value || !canEdit.value) return
+  await updateScrap(draft.value)
+  dirty.value = false
+  justSaved.value = true
+  setTimeout(() => {
+    justSaved.value = false
+  }, 1500)
+}
+
+function scheduleSave() {
+  dirty.value = true
+  if (saveTimer) clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => {
+    void persistDraft()
+  }, 600)
+}
+
+function onUpdateAnnotations(annotations: AnnotationItem[]) {
+  if (!draft.value) return
+  draft.value = { ...draft.value, annotations }
+  scheduleSave()
+}
+
+function onTitleInput(e: Event) {
+  if (!draft.value) return
+  draft.value = { ...draft.value, title: (e.target as HTMLInputElement).value }
+  scheduleSave()
+}
+
+async function handleClose() {
+  if (saveTimer) {
+    clearTimeout(saveTimer)
+    saveTimer = null
+  }
+  if (dirty.value && canEdit.value) {
+    await persistDraft()
+  }
+  emit('close')
+}
+
+async function handleDelete() {
+  if (!draft.value || !canEdit.value) return
+  if (!window.confirm(`「${draft.value.title}」を削除しますか？画像とメモも削除されます。`)) {
+    return
+  }
+  await deleteScrap(draft.value.id)
+  emit('close')
+}
+
+function onKeyDown(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    void handleClose()
+  }
+}
+
+onMounted(() => window.addEventListener('keydown', onKeyDown))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeyDown)
+  if (saveTimer) clearTimeout(saveTimer)
+})
+</script>
+
+<template>
+  <div
+    class="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-2 sm:p-4 backdrop-blur-sm"
+    @click.self="handleClose"
+  >
+    <div
+      v-if="draft"
+      class="flex max-h-[94vh] w-full max-w-[1460px] flex-col overflow-hidden rounded-2xl border border-[#2a3245] bg-[#121620] shadow-2xl"
+    >
+      <!-- Header -->
+      <div
+        class="flex flex-wrap items-center justify-between gap-3 border-b border-[#232938] bg-[#151a25] px-4 py-3 sm:px-6"
+      >
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              v-if="canEdit"
+              :value="draft.title"
+              type="text"
+              class="min-w-[220px] flex-1 max-w-lg rounded-lg border border-transparent bg-transparent px-2 py-1 text-base font-bold text-slate-100 outline-none transition hover:border-[#2c3549] focus:border-indigo-500/60 focus:bg-[#0e121a]"
+              @input="onTitleInput"
+            />
+            <h2 v-else class="text-base font-bold text-slate-100 sm:text-lg">
+              {{ draft.title }}
+            </h2>
+
+            <span class="rounded bg-[#1e2434] px-2 py-0.5 text-[11px] text-slate-400">
+              {{ draft.crop.width }} × {{ draft.crop.height }} px
+            </span>
+          </div>
+
+          <!-- Source Quick Links -->
+          <div v-if="source" class="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-400">
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-md border border-indigo-500/35 bg-indigo-500/10 px-2.5 py-1 text-xs font-medium text-indigo-200 transition hover:bg-indigo-500/20"
+              @click="emit('openSource', source.id, draft.id)"
+            >
+              <ExternalLink class="h-3.5 w-3.5" />
+              <span>Sourceを開く: {{ source.title }}</span>
+            </button>
+
+            <span v-if="game" class="inline-flex items-center gap-1 text-slate-300">
+              <Gamepad2 class="h-3.5 w-3.5 text-slate-500" />
+              <span>{{ game.title }}</span>
+            </span>
+
+            <span v-if="source.origin.tweetUrl" class="inline-flex items-center gap-1 text-sky-300/90">
+              <MessageSquareQuote class="h-3.5 w-3.5" />
+              <span>Tweet出典あり</span>
+            </span>
+
+            <span v-if="source.origin.localVideoPath" class="inline-flex items-center gap-1 text-amber-300/90">
+              <Film class="h-3.5 w-3.5" />
+              <span class="max-w-[240px] truncate font-mono text-[11px]">{{
+                source.origin.localVideoPath
+              }}</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Right Controls -->
+        <div class="flex items-center gap-2">
+          <span v-if="canEdit && saving" class="text-xs text-slate-400">保存中...</span>
+          <span
+            v-else-if="canEdit && justSaved"
+            class="inline-flex items-center gap-1 text-xs text-emerald-400"
+          >
+            <Check class="h-3.5 w-3.5" />
+            保存済み
+          </span>
+          <button
+            v-if="canEdit && dirty"
+            type="button"
+            class="inline-flex items-center gap-1 rounded-lg bg-indigo-500 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-400"
+            @click="persistDraft"
+          >
+            <Save class="h-3.5 w-3.5" />
+            <span>保存</span>
+          </button>
+
+          <button
+            v-if="canEdit"
+            type="button"
+            class="rounded-lg border border-rose-500/30 bg-rose-500/10 p-2 text-rose-300 hover:bg-rose-500/20"
+            title="このスクラップを削除"
+            @click="handleDelete"
+          >
+            <Trash2 class="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            class="rounded-lg border border-[#2c3448] bg-[#1a202d] p-2 text-slate-300 hover:bg-[#232b3b] hover:text-white"
+            @click="handleClose"
+            aria-label="閉じる"
+          >
+            <X class="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Body: CalloutCanvas -->
+      <div class="flex-1 overflow-y-auto">
+        <CalloutCanvas :scrap="draft" @update-annotations="onUpdateAnnotations" />
+      </div>
+    </div>
+  </div>
+</template>

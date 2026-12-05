@@ -1,0 +1,86 @@
+export type SourceKind = 'screenshot' | 'tweet' | 'video' | 'web' | 'other'
+
+export interface CropRect {
+  x: number // normalized 0..1 relative to source image
+  y: number
+  w: number
+  h: number
+}
+
+export interface ImageMeta {
+  file: string
+  width: number
+  height: number
+}
+
+export interface SourceOrigin {
+  tweetUrl?: string
+  localVideoPath?: string
+  videoTimestamp?: string
+  webUrl?: string
+}
+
+export interface SourceItem {
+  id: string
+  kind: SourceKind
+  title: string
+  gameId?: string | null
+  image?: ImageMeta | null
+  origin: SourceOrigin
+  author?: string
+  note?: string
+  capturedAt: string
+  updatedAt: string
+}
+
+export interface AnnotationItem {
+  id: string
+  type: 'point'
+  x: number // normalized 0..1 relative to crop image
+  y: number // normalized 0..1 relative to crop image
+  comment: string
+  themeIds: string[]
+  createdAt: string
+}
+
+export interface ScrapCropMeta extends ImageMeta {
+  rectInSource?: CropRect | null
+}
+
+export interface ScrapItem {
+  id: string
+  title: string
+  sourceId: string
+  crop: ScrapCropMeta
+  annotations: AnnotationItem[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ThemeItem {
+  id: string
+  name: string
+  parentId: string | null
+  order: number
+}
+
+export interface GameItem {
+  id: string
+  title: string
+  url?: string
+}
+
+export interface ScrapbookBundle {
+  generatedAt: string
+  themes: ThemeItem[]
+  games: GameItem[]
+  sources: SourceItem[]
+  scraps: ScrapItem[]
+}
+
+export interface ThemeTreeNode extends ThemeItem {
+  children: ThemeTreeNode[]
+  depth: number
+  directCount: number
+  totalCount: number
+}

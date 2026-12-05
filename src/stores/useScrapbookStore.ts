@@ -1,0 +1,264 @@
+import { computed, ref } from 'vue'
+import type {
+  GameItem,
+  ScrapItem,
+  ScrapbookBundle,
+  SourceItem,
+  SourceKind,
+  ThemeItem,
+} from '../types/scrapbook'
+import { buildThemeTree, getDescendantThemeIds } from '../utils/tree'
+
+const isDevBuild = import.meta.env.DEV
+
+const bundle = ref<ScrapbookBundle>({
+  generatedAt: '',
+  themes: [],
+  games: [],
+  sources: [],
+  scraps: [],
+})
+
+const loading = ref(false)
+const saving = ref(false)
+const error = ref<string | null>(null)
+const previewReadOnly = ref(false)
+
+// Filters
+const selectedThemeId = ref<string | null>(null)
+const selectedGameId = ref<string | null>(null)
+const selectedSourceKind = ref<SourceKind | 'all'>('all')
+const searchQuery = ref('')
+const pixelatedMode = ref(true)
+
+const canEdit = computed(() => isDevBuild && !previewReadOnly.value)
+
+const themeMap = computed(() => new Map(bundle.value.themes.map((t) => [t.id, t])))
+const gameMap = computed(() => new Map(bundle.value.games.map((g) => [g.id, g])))
+const sourceMap = computed(() => new Map(bundle.value.sources.map((s) => [s.id, s])))
+
+const themeTree = computed(() => buildThemeTree(bundle.value.themes, bundle.value.scraps))
+
+const filteredScraps = computed(() => {
+  const themeIds = selectedThemeId.value
+    ? getDescendantThemeIds(bundle.value.themes, selectedThemeId.value)
+    : null
+  const q = searchQuery.value.trim().toLowerCase()
+
+  return bundle.value.scraps.filter((scrap) => {
+    const source = sourceMap.value.get(scrap.sourceId)
+    const game = source?.gameId ? gameMap.value.get(source.gameId) : undefined
+
+    if (selectedGameId.value) {
+      if (!source || source.gameId !== selectedGameId.value) return false
+    }
+
+    if (selectedSourceKind.value !== 'all') {
+      if (!source || source.kind !== selectedSourceKind.value) return false
+    }
+
+    if (themeIds) {
+      const hasMatchingAnnotation = scrap.annotations.some((ann) =>
+        ann.themeIds.some((tid) => themeIds.has(tid))
+      )
+      if (!hasMatchingAnnotation) return false
+    }
+
+    if (q) {
+      const haystack = [
+        scrap.title,
+        source?.title ?? '',
+        source?.note ?? '',
+        source?.origin.tweetUrl ?? '',
+        source?.origin.localVideoPath ?? '',
+        game?.title ?? '',
+        ...scrap.annotations.map((a) => a.comment),
+        ...scrap.annotations.flatMap((a) =>
+          a.themeIds.map((tid) => themeMap.value.get(tid)?.name ?? '')
+        ),
+      ]
+        .join(' ')
+        .toLowerCase()
+      if (!haystack.includes(q)) return false
+    }
+
+    return true
+  })
+})
+
+async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init?.headers ?? {}),
+    },
+  })
+  if (!res.ok) {
+    const text = await res.text()
+    throw new Error(text || `Request failed: ${res.status}`)
+  }
+  return (await res.json()) as T
+}
+
+async function loadBundle() {
+  loading.value = true
+  error.value = null
+  try {
+    const url = isDevBuild ? '/__api/bundle' : `${import.meta.env.BASE_URL}data/index.json`
+    const res = await fetch(url, { cache: 'no-store' })
+    if (!res.ok) throw new Error(`データの読み込みに失敗しました (${res.status})`)
+    bundle.value = (await res.json()) as ScrapbookBundle
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : '読み込みエラー'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function saveThemes(themes: ThemeItem[]) {
+  if (!isDevBuild) return
+  saving.value = true
+  try {
+    bundle.value = await requestJson<ScrapbookBundle>('/__api/themes', {
+      method: 'PUT',
+      body: JSON.stringify({ themes }),
+    })
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveGames(games: GameItem[]) {
+  if (!isDevBuild) return
+  saving.value = true
+  try {
+    bundle.value = await requestJson<ScrapbookBundle>('/__api/games', {
+      method: 'PUT',
+      body: JSON.stringify({ games }),
+    })
+  } finally {
+    saving.value = false
+  }
+}
+
+async function createSource(source: SourceItem, imageDataUrl?: string): Promise<SourceItem> {
+  if (!isDevBuild) throw new Error('Read-only mode')
+  saving.value = true
+  try {
+    const res = await requestJson<{ source: SourceItem; bundle: ScrapbookBundle }>('/__api/sources', {
+      method: 'POST',
+      body: JSON.stringify({ source, imageDataUrl }),
+    })
+    bundle.value = res.bundle
+    return res.source
+  } finally {
+    saving.value = false
+  }
+}
+
+async function updateSource(source: SourceItem, imageDataUrl?: string): Promise<SourceItem> {
+  if (!isDevBuild) throw new Error('Read-only mode')
+  saving.value = true
+  try {
+    const res = await requestJson<{ source: SourceItem; bundle: ScrapbookBundle }>(
+      `/__api/sources/${encodeURIComponent(source.id)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ source, imageDataUrl }),
+      }
+    )
+    bundle.value = res.bundle
+    return res.source
+  } finally {
+    saving.value = false
+  }
+}
+
+async function createScrap(scrap: ScrapItem, cropDataUrl: string): Promise<ScrapItem> {
+  if (!isDevBuild) throw new Error('Read-only mode')
+  saving.value = true
+  try {
+    const res = await requestJson<{ scrap: ScrapItem; bundle: ScrapbookBundle }>('/__api/scraps', {
+      method: 'POST',
+      body: JSON.stringify({ scrap, cropDataUrl }),
+    })
+    bundle.value = res.bundle
+    return res.scrap
+  } finally {
+    saving.value = false
+  }
+}
+
+async function updateScrap(scrap: ScrapItem): Promise<ScrapItem> {
+  if (!isDevBuild) throw new Error('Read-only mode')
+  saving.value = true
+  try {
+    const res = await requestJson<{ scrap: ScrapItem; bundle: ScrapbookBundle }>(
+      `/__api/scraps/${encodeURIComponent(scrap.id)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ scrap }),
+      }
+    )
+    bundle.value = res.bundle
+    return res.scrap
+  } finally {
+    saving.value = false
+  }
+}
+
+async function deleteScrap(scrapId: string) {
+  if (!isDevBuild) throw new Error('Read-only mode')
+  saving.value = true
+  try {
+    const res = await requestJson<{ ok: boolean; bundle: ScrapbookBundle }>(
+      `/__api/scraps/${encodeURIComponent(scrapId)}`,
+      { method: 'DELETE' }
+    )
+    bundle.value = res.bundle
+  } finally {
+    saving.value = false
+  }
+}
+
+function getScrapImageUrl(scrap: ScrapItem): string {
+  return `${import.meta.env.BASE_URL}data/scraps/${encodeURIComponent(scrap.id)}/${encodeURIComponent(scrap.crop.file)}`
+}
+
+function getSourceImageUrl(source: SourceItem): string | null {
+  if (!source.image?.file) return null
+  return `${import.meta.env.BASE_URL}data/sources/${encodeURIComponent(source.id)}/${encodeURIComponent(source.image.file)}`
+}
+
+export function useScrapbookStore() {
+  return {
+    isDevBuild,
+    canEdit,
+    previewReadOnly,
+    bundle,
+    loading,
+    saving,
+    error,
+    selectedThemeId,
+    selectedGameId,
+    selectedSourceKind,
+    searchQuery,
+    pixelatedMode,
+    themeMap,
+    gameMap,
+    sourceMap,
+    themeTree,
+    filteredScraps,
+    loadBundle,
+    saveThemes,
+    saveGames,
+    createSource,
+    updateSource,
+    createScrap,
+    updateScrap,
+    deleteScrap,
+    getScrapImageUrl,
+    getSourceImageUrl,
+  }
+}
