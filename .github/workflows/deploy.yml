@@ -11,12 +11,16 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout App & Private Data Submodule
+      - name: Checkout App Repository
         uses: actions/checkout@v4
         with:
-          submodules: recursive
-          # Privateなdata用リポジトリをsubmoduleとして展開するためのPATまたはDeploy Key
-          token: ${{ secrets.SUBMODULE_ACCESS_TOKEN }}
+          persist-credentials: false
+
+      - name: Checkout Private Data Submodule (latest main)
+        env:
+          SUBMODULE_TOKEN: ${{ secrets.SUBMODULE_ACCESS_TOKEN }}
+        run: |
+          git -c "url.https://x-access-token:${SUBMODULE_TOKEN}@github.com/.insteadOf=https://github.com/" submodule update --init --recursive --remote
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
