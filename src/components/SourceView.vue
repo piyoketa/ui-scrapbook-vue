@@ -21,6 +21,7 @@ import { useScrapbookStore } from '../stores/useScrapbookStore'
 import type { AnnotationItem, CropRect, ScrapItem, ScrapStateItem, SourceItem, SourceKind } from '../types/scrapbook'
 import { getAllScrapAnnotations, getScrapStates } from '../utils/scrapStates'
 import TweetEmbed from './TweetEmbed.vue'
+import { getWebSourceLabel } from '../utils/webSource'
 import EditCropModal from './EditCropModal.vue'
 
 const props = defineProps<{
@@ -585,6 +586,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
                 />
               </div>
             </div>
+            <div>
+              <label class="mb-1 block text-xs text-slate-400">Web記事タイトル</label>
+              <input v-model="draft.origin.webTitle" type="text" class="w-full rounded-lg border border-[#2d3548] bg-[#0e121a] px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs text-slate-400">Webサイト名</label>
+              <input v-model="draft.origin.webSiteName" type="text" class="w-full rounded-lg border border-[#2d3548] bg-[#0e121a] px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-500" />
+            </div>
           </div>
 
           <div>
@@ -717,7 +726,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
                 <Globe class="h-3.5 w-3.5 text-emerald-400" />
                 <span>Web出典 URL</span>
               </div>
-              <p class="mt-1 truncate text-xs text-slate-200">{{ source.origin.webUrl }}</p>
+              <p v-if="getWebSourceLabel(source.origin)" class="mt-1 text-sm font-medium text-slate-200">{{ getWebSourceLabel(source.origin) }}</p>
+              <p class="mt-1 break-all text-xs text-slate-400">{{ source.origin.webUrl }}</p>
             </div>
             <a
               :href="source.origin.webUrl"

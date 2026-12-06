@@ -18,6 +18,8 @@ export interface SourceOrigin {
   localVideoPath?: string
   videoTimestamp?: string
   webUrl?: string
+  webTitle?: string
+  webSiteName?: string
 }
 
 export interface SourceItem {

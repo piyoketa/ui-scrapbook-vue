@@ -14,6 +14,7 @@ import {
 import { useScrapbookStore } from '../stores/useScrapbookStore'
 
 const referencesUrl = `${import.meta.env.BASE_URL}references.html`
+const homeUrl = import.meta.env.BASE_URL
 
 const emit = defineEmits<{
   openNewScrap: []
@@ -26,8 +27,6 @@ const {
   previewReadOnly,
   searchQuery,
   pixelatedMode,
-  filteredScraps,
-  bundle,
 } = useScrapbookStore()
 </script>
 
@@ -38,6 +37,7 @@ const {
     <div class="mx-auto flex max-w-[1680px] flex-wrap items-center gap-3 px-4 py-3 lg:px-6">
       <!-- Brand -->
       <div class="flex items-center gap-2.5">
+        <a :href="homeUrl" aria-label="トップページへ" class="flex items-center gap-2.5 rounded-lg text-left transition hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400">
         <div
           class="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-400 ring-1 ring-indigo-500/30"
         >
@@ -48,16 +48,9 @@ const {
             <h1 class="text-sm font-bold tracking-tight text-slate-100 sm:text-base">
               UI Scrapbook
             </h1>
-            <span
-              class="rounded-full bg-[#1b2130] px-2 py-0.5 text-[11px] font-medium text-slate-400 ring-1 ring-[#2b3347]"
-            >
-              {{ filteredScraps.length }} / {{ bundle.scraps.length }}
-            </span>
           </div>
-          <p class="hidden text-[11px] text-slate-400 sm:block">
-            ゲームUI観察・分解メモ リファレンス辞典
-          </p>
         </div>
+        </a>
       </div>
 
       <!-- Search -->

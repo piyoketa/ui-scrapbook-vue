@@ -40,6 +40,8 @@ const tweetUrl = ref('')
 const localVideoPath = ref('')
 const videoTimestamp = ref('')
 const webUrl = ref('')
+const webTitle = ref('')
+const webSiteName = ref('')
 const sourceNote = ref('')
 
 // Inline quick game creation
@@ -230,6 +232,8 @@ async function handleSubmit() {
           localVideoPath: localVideoPath.value.trim() || undefined,
           videoTimestamp: videoTimestamp.value.trim() || undefined,
           webUrl: webUrl.value.trim() || undefined,
+          webTitle: webTitle.value.trim() || undefined,
+          webSiteName: webSiteName.value.trim() || undefined,
         },
         note: sourceNote.value.trim() || undefined,
         capturedAt: now,
@@ -558,6 +562,14 @@ async function handleSubmit() {
                     class="col-span-2 rounded-lg border border-[#2d3548] bg-[#0e121a] px-3 py-2 text-xs text-slate-100 outline-none focus:border-indigo-500"
                   />
                 </div>
+              </div>
+              <div>
+                <label class="mb-1 block text-xs text-slate-400">Web記事タイトル（任意）</label>
+                <input v-model="webTitle" type="text" class="w-full rounded-lg border border-[#2d3548] bg-[#0e121a] px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-500" />
+              </div>
+              <div>
+                <label class="mb-1 block text-xs text-slate-400">Webサイト名（任意）</label>
+                <input v-model="webSiteName" type="text" class="w-full rounded-lg border border-[#2d3548] bg-[#0e121a] px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-500" />
               </div>
             </template>
           </div>
