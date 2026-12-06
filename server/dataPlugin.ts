@@ -329,6 +329,13 @@ export function scrapbookDataPlugin(): Plugin {
             const scrapDir = path.join(dataDir, 'scraps', id)
             ensureDir(scrapDir)
 
+            if (typeof body.cropDataUrl === 'string' && !scrap.states?.length) {
+              const { ext, buffer } = decodeBase64DataUrl(body.cropDataUrl)
+              const fileName = `crop.${ext}`
+              fs.writeFileSync(path.join(scrapDir, fileName), buffer)
+              scrap.crop.file = fileName
+            }
+
             if (Array.isArray(body.stateCrops) && Array.isArray(scrap.states)) {
               for (const item of body.stateCrops as Array<{ stateId?: string; dataUrl?: string }>) {
                 if (!item.stateId || !item.dataUrl) continue
@@ -339,6 +346,10 @@ export function scrapbookDataPlugin(): Plugin {
                 const fileName = `crop-${safeStateId}.${ext}`
                 fs.writeFileSync(path.join(scrapDir, fileName), buffer)
                 targetState.crop.file = fileName
+              }
+              if (scrap.states[0]) {
+                scrap.crop = { ...scrap.states[0].crop }
+                scrap.annotations = scrap.states[0].annotations
               }
             }
 

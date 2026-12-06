@@ -206,7 +206,8 @@ async function createScrap(scrap: ScrapItem, cropDataUrl: string): Promise<Scrap
 
 async function updateScrap(
   scrap: ScrapItem,
-  stateCrops?: Array<{ stateId: string; dataUrl: string }>
+  stateCrops?: Array<{ stateId: string; dataUrl: string }>,
+  cropDataUrl?: string
 ): Promise<ScrapItem> {
   if (!isDevBuild) throw new Error('Read-only mode')
   saving.value = true
@@ -215,7 +216,7 @@ async function updateScrap(
       `/__api/scraps/${encodeURIComponent(scrap.id)}`,
       {
         method: 'PUT',
-        body: JSON.stringify({ scrap, stateCrops }),
+        body: JSON.stringify({ scrap, stateCrops, cropDataUrl }),
       }
     )
     bundle.value = res.bundle
@@ -257,7 +258,7 @@ async function saveElementNote(themeId: string, content: string) {
 
 function getScrapImageUrl(scrap: ScrapItem, state?: ScrapStateItem): string {
   const file = state?.crop.file ?? scrap.crop.file
-  return `${import.meta.env.BASE_URL}data/scraps/${encodeURIComponent(scrap.id)}/${encodeURIComponent(file)}`
+  return `${import.meta.env.BASE_URL}data/scraps/${encodeURIComponent(scrap.id)}/${encodeURIComponent(file)}?v=${encodeURIComponent(scrap.updatedAt)}`
 }
 
 function getSourceImageUrl(source: SourceItem): string | null {

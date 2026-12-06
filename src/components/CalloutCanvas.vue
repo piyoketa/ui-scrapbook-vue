@@ -9,6 +9,7 @@ import CalloutMemoCard from './CalloutMemoCard.vue'
 const props = defineProps<{
   scrap: ScrapItem
   state?: ScrapStateItem
+  compact?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -27,6 +28,7 @@ const currentAnnotations = computed(() => props.state?.annotations ?? props.scra
 const activeId = ref<string | null>(currentAnnotations.value[0]?.id ?? null)
 const hoveredId = ref<string | null>(null)
 const editingId = ref<string | null>(null)
+const showAnnotations = ref(true)
 const zoomScale = ref<'fit' | 1 | 2 | 3>('fit')
 
 const draggingId = ref<string | null>(null)
@@ -201,7 +203,7 @@ function clamp01(val: number): number {
 }
 
 function handleImageClick(e: MouseEvent) {
-  if (!canEdit.value || didDragMove) return
+  if (!canEdit.value || !showAnnotations.value || didDragMove) return
   const img = imgRef.value
   if (!img) return
   const rect = img.getBoundingClientRect()
@@ -301,7 +303,7 @@ function removeAnnotation(annId: string) {
       class="flex flex-wrap items-center justify-between gap-2 border-b border-[#232938] bg-[#131722] px-4 py-2.5 text-xs"
     >
       <div class="flex items-center gap-2 text-slate-400">
-        <span v-if="canEdit" class="inline-flex items-center gap-1.5 text-emerald-300/90">
+        <span v-if="canEdit" class="inline-flex items-center gap-1.5 text-slate-500">
           <Plus class="h-3.5 w-3.5" />
           画像をクリックでピン追加・ドラッグで位置移動
         </span>
@@ -310,7 +312,9 @@ function removeAnnotation(annId: string) {
         </span>
       </div>
 
+      <div class="flex flex-col items-end gap-1">
       <div class="flex items-center gap-1.5">
+        <button type="button" class="mr-2 rounded-md border border-[#272e3f] px-2 py-1 text-slate-300 hover:text-white" :aria-pressed="showAnnotations" @click="showAnnotations = !showAnnotations">{{ showAnnotations ? '線・ピンを非表示' : '線・ピンを表示' }}</button>
         <ZoomIn class="mr-1 h-3.5 w-3.5 text-slate-500" />
         <button
           v-for="opt in (['fit', 1, 2, 3] as const)"
@@ -327,15 +331,18 @@ function removeAnnotation(annId: string) {
           {{ opt === 'fit' ? '自動' : `${opt}x` }}
         </button>
       </div>
+      <span class="text-[10px] text-slate-500">{{ currentCrop.width }} × {{ currentCrop.height }} px</span>
+      </div>
     </div>
 
     <!-- Stage -->
     <div
       ref="stageRef"
-      class="relative min-h-[460px] overflow-x-auto bg-[#0e1118] p-5 lg:p-8"
+      class="relative overflow-x-auto bg-[#0e1118] p-5 lg:p-8"
+      :class="compact ? 'min-h-[260px]' : 'min-h-[460px]'"
     >
       <!-- SVG Leader Lines Overlay -->
-      <svg class="pointer-events-none absolute inset-0 z-20 h-full w-full overflow-visible">
+      <svg v-if="showAnnotations" class="pointer-events-none absolute inset-0 z-20 h-full w-full overflow-visible">
         <g v-for="line in leaderLines" :key="line.id">
           <path
             :d="line.path"
@@ -367,7 +374,7 @@ function removeAnnotation(annId: string) {
 
       <!-- 3-Column Callout Layout (no z-index on wrapper so pins z-30 stay above SVG z-20 and image) -->
       <div
-        class="relative mx-auto grid max-w-[1360px] grid-cols-1 items-center gap-6 lg:grid-cols-[270px_minmax(0,1fr)_270px] xl:grid-cols-[310px_minmax(0,1fr)_310px] lg:gap-10"
+        class="relative grid w-full grid-cols-1 items-center gap-6 lg:grid-cols-[270px_minmax(0,1fr)_270px] xl:grid-cols-[310px_minmax(0,1fr)_310px] lg:gap-10"
       >
         <!-- Left Outer Memos -->
         <div class="relative z-10 order-2 flex flex-col justify-center gap-3.5 lg:order-1">
@@ -414,7 +421,7 @@ function removeAnnotation(annId: string) {
               />
 
               <button
-                v-for="ann in sortedAll"
+                v-for="ann in (showAnnotations ? sortedAll : [])"
                 :key="ann.id"
                 type="button"
                 class="group absolute z-30 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-transparent focus:outline-none"

@@ -157,7 +157,7 @@ async function deleteGame(id: string) {
               <input
                 v-model="newThemeName"
                 type="text"
-                placeholder="例：枠線の処理方法"
+                placeholder="例：枠線"
                 class="w-full rounded-lg border border-[#2d3548] bg-[#0e121a] px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-indigo-500"
               />
             </div>

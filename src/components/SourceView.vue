@@ -21,10 +21,12 @@ import { useScrapbookStore } from '../stores/useScrapbookStore'
 import type { AnnotationItem, CropRect, ScrapItem, ScrapStateItem, SourceItem, SourceKind } from '../types/scrapbook'
 import { getAllScrapAnnotations, getScrapStates } from '../utils/scrapStates'
 import TweetEmbed from './TweetEmbed.vue'
+import EditCropModal from './EditCropModal.vue'
 
 const props = defineProps<{
   sourceId: string
   highlightScrapId?: string | null
+  fromGame?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -95,6 +97,8 @@ const cropBoxes = computed<SourceCropBox[]>(() => {
   }
   return list
 })
+
+const editingCrop = ref<SourceCropBox | null>(null)
 
 interface OverlaidPin {
   key: string
@@ -192,6 +196,10 @@ async function saveEdits() {
 
 function onKeyDown(e: KeyboardEvent) {
   const tag = (e.target as HTMLElement | null)?.tagName
+  if (e.key === 'Escape' && editingCrop.value) {
+    if (!saving.value) editingCrop.value = null
+    return
+  }
   if (e.key === 'Escape' && !editing.value && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
     emit('back')
   }
@@ -215,7 +223,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
             @click="emit('back')"
           >
             <ArrowLeft class="h-3.5 w-3.5" />
-            <span>一覧へ戻る</span>
+            <span>{{ fromGame ? 'ゲームの画面一覧へ戻る' : '一覧へ戻る' }}</span>
           </button>
 
           <span
@@ -241,6 +249,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
         </div>
 
         <div class="flex items-center gap-2">
+          <button
+            v-for="box in cropBoxes.filter((item) => item.scrap.id === highlightScrapId)"
+            v-show="canEdit && !!sourceImageUrl"
+            :key="box.key"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-pink-400/40 bg-pink-500/10 px-3 py-1.5 text-xs font-semibold text-pink-200 hover:bg-pink-500/20"
+            @click="editingCrop = box"
+          >
+            <Scissors class="h-3.5 w-3.5" />
+            {{ getScrapStates(box.scrap).length > 1 ? `${box.state.label}の範囲を編集` : 'この切り抜きの範囲を編集' }}
+          </button>
           <button
             v-if="canEdit && sourceImageUrl"
             type="button"
@@ -724,6 +743,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
           <h3 class="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
             このSourceから作成された切り抜き ({{ childScraps.length }}件)
           </h3>
+          <div v-if="canEdit && sourceImageUrl && cropBoxes.length" class="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-[#30394d] bg-[#161b26] p-3">
+            <span class="mr-1 text-xs text-slate-400">範囲を編集：</span>
+            <button v-for="box in cropBoxes" :key="box.key" type="button" class="rounded-lg border px-2.5 py-1.5 text-xs transition hover:border-indigo-400 hover:text-white" :class="box.scrap.id === highlightScrapId ? 'border-pink-400/60 text-pink-200' : 'border-[#394256] text-slate-300'" @click="editingCrop = box">
+              {{ box.label }}
+            </button>
+          </div>
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
             <button
               v-for="item in childScraps"
@@ -759,5 +784,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
         </div>
       </div>
     </div>
+    <EditCropModal v-if="editingCrop && sourceImageUrl" :scrap="editingCrop.scrap" :state="editingCrop.state" :image-url="sourceImageUrl" @close="editingCrop = null" @saved="editingCrop = null" />
   </main>
 </template>

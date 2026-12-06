@@ -1,13 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
-  ArrowLeft,
   Check,
   ExternalLink,
-  Film,
-  Gamepad2,
   Globe,
-  MessageSquareQuote,
   Plus,
   Save,
   Trash2,
@@ -27,6 +23,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   back: []
   openSource: [sourceId: string, scrapId: string]
+  openGame: [gameId: string]
 }>()
 
 const {
@@ -38,6 +35,7 @@ const {
   saving,
   updateScrap,
   deleteScrap,
+  getSourceImageUrl,
 } = useScrapbookStore()
 
 const originalScrap = computed<ScrapItem | undefined>(() =>
@@ -47,23 +45,14 @@ const originalScrap = computed<ScrapItem | undefined>(() =>
 const draft = ref<ScrapItem | null>(null)
 const dirty = ref(false)
 const justSaved = ref(false)
-const activeStateId = ref<string>('default')
-
 const states = computed(() => (draft.value ? getScrapStates(draft.value) : []))
-const activeState = computed(
-  () => states.value.find((s) => s.id === activeStateId.value) ?? states.value[0]
-)
 
 watch(
   originalScrap,
   (val) => {
     if (val && (!draft.value || draft.value.id !== val.id || !dirty.value)) {
-      const isNewScrap = !draft.value || draft.value.id !== val.id
       draft.value = JSON.parse(JSON.stringify(val)) as ScrapItem
       dirty.value = false
-      if (isNewScrap) {
-        activeStateId.value = getScrapStates(draft.value)[0]?.id ?? 'default'
-      }
     }
   },
   { immediate: true }
@@ -79,7 +68,7 @@ const game = computed(() =>
 const isTweetScrap = computed(
   () =>
     draft.value?.kind === 'tweet' ||
-    (!activeState.value?.crop.file && Boolean(source.value?.origin.tweetUrl))
+    (!states.value[0]?.crop.file && Boolean(source.value?.origin.tweetUrl))
 )
 
 const tweetEditingId = ref<string | null>(null)
@@ -138,8 +127,6 @@ function removeTweetAnnotation(annId: string) {
   if (tweetEditingId.value === annId) tweetEditingId.value = null
 }
 
-let saveTimer: ReturnType<typeof setTimeout> | null = null
-
 async function persistDraft() {
   if (!draft.value || !canEdit.value) return
   await updateScrap(draft.value)
@@ -152,17 +139,13 @@ async function persistDraft() {
 
 function scheduleSave() {
   dirty.value = true
-  if (saveTimer) clearTimeout(saveTimer)
-  saveTimer = setTimeout(() => {
-    void persistDraft()
-  }, 600)
 }
 
-function onUpdateAnnotations(annotations: AnnotationItem[]) {
+function onUpdateAnnotations(annotations: AnnotationItem[], stateId = states.value[0]?.id) {
   if (!draft.value) return
-  if (draft.value.states && draft.value.states.length > 0 && activeState.value) {
+  if (draft.value.states && draft.value.states.length > 0 && stateId) {
     const nextStates = draft.value.states.map((st) =>
-      st.id === activeState.value!.id ? { ...st, annotations } : st
+      st.id === stateId ? { ...st, annotations } : st
     )
     draft.value = {
       ...draft.value,
@@ -181,14 +164,8 @@ function onTitleInput(e: Event) {
   scheduleSave()
 }
 
-async function handleBack() {
-  if (saveTimer) {
-    clearTimeout(saveTimer)
-    saveTimer = null
-  }
-  if (dirty.value && canEdit.value) {
-    await persistDraft()
-  }
+function handleBack() {
+  if (dirty.value && !window.confirm('未保存の変更を破棄して一覧に戻りますか？')) return
   emit('back')
 }
 
@@ -201,6 +178,18 @@ async function handleDelete() {
   emit('back')
 }
 
+function openSource() {
+  if (!source.value || !draft.value) return
+  if (dirty.value && !window.confirm('\u672a\u4fdd\u5b58\u306e\u5909\u66f4\u3092\u7834\u68c4\u3057\u3066Source\u3092\u958b\u304d\u307e\u3059\u304b\uff1f')) return
+  emit('openSource', source.value.id, draft.value.id)
+}
+
+function openGame() {
+  if (!game.value) return
+  if (dirty.value && !window.confirm('\u672a\u4fdd\u5b58\u306e\u5909\u66f4\u3092\u7834\u68c4\u3057\u3066\u30b2\u30fc\u30e0\u4e00\u89a7\u3092\u958b\u304d\u307e\u3059\u304b\uff1f')) return
+  emit('openGame', game.value.id)
+}
+
 function onKeyDown(e: KeyboardEvent) {
   const tag = (e.target as HTMLElement | null)?.tagName
   if (e.key === 'Escape' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
@@ -211,28 +200,19 @@ function onKeyDown(e: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', onKeyDown))
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeyDown)
-  if (saveTimer) clearTimeout(saveTimer)
 })
 </script>
 
 <template>
-  <main v-if="draft" class="mx-auto w-full max-w-[1680px] px-4 py-4 sm:px-6">
-    <div class="overflow-hidden rounded-2xl border border-[#252c3d] bg-[#121620] shadow-xl">
+  <main v-if="draft" class="w-full">
+    <div class="min-h-[calc(100vh-65px)] bg-[#121620]">
       <!-- Page Top Bar -->
       <div
         class="flex flex-wrap items-center justify-between gap-3 border-b border-[#232938] bg-[#151a25] px-4 py-3 sm:px-6"
       >
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded-lg border border-[#2c3448] bg-[#1a202d] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-indigo-400/50 hover:bg-[#232b3b] hover:text-white"
-              @click="handleBack"
-            >
-              <ArrowLeft class="h-3.5 w-3.5" />
-              <span>一覧へ戻る</span>
-            </button>
-
+            <span v-if="game" class="text-base font-bold text-slate-100">{{ game.title }}</span>
             <input
               v-if="canEdit"
               :value="draft.title"
@@ -244,43 +224,10 @@ onBeforeUnmount(() => {
               {{ draft.title }}
             </h2>
 
-            <span class="rounded bg-[#1e2434] px-2 py-0.5 text-[11px] text-slate-400">
-              {{
-                isTweetScrap
-                  ? 'X (Tweet) 埋め込み'
-                  : `${activeState?.crop.width ?? draft.crop.width} × ${activeState?.crop.height ?? draft.crop.height} px`
-              }}
-            </span>
+
           </div>
 
-          <!-- Source Quick Links -->
-          <div v-if="source" class="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-400">
-            <button
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded-md border border-indigo-500/35 bg-indigo-500/10 px-2.5 py-1 text-xs font-medium text-indigo-200 transition hover:bg-indigo-500/20"
-              @click="emit('openSource', source.id, draft.id)"
-            >
-              <ExternalLink class="h-3.5 w-3.5" />
-              <span>Sourceを開く: {{ source.title }}</span>
-            </button>
 
-            <span v-if="game" class="inline-flex items-center gap-1 text-slate-300">
-              <Gamepad2 class="h-3.5 w-3.5 text-slate-500" />
-              <span>{{ game.title }}</span>
-            </span>
-
-            <span v-if="source.origin.tweetUrl" class="inline-flex items-center gap-1 text-sky-300/90">
-              <MessageSquareQuote class="h-3.5 w-3.5" />
-              <span>Tweet出典あり</span>
-            </span>
-
-            <span v-if="source.origin.localVideoPath" class="inline-flex items-center gap-1 text-amber-300/90">
-              <Film class="h-3.5 w-3.5" />
-              <span class="max-w-[240px] truncate font-mono text-[11px]">{{
-                source.origin.localVideoPath
-              }}</span>
-            </span>
-          </div>
         </div>
 
         <!-- Right Controls -->
@@ -315,33 +262,8 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- State Tabs (when multiple states exist) -->
-      <div
-        v-if="states.length > 1"
-        class="flex flex-wrap items-center gap-1.5 border-b border-[#232938] bg-[#11151e] px-4 py-2 sm:px-6"
-      >
-        <span class="mr-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-          ステータス:
-        </span>
-        <button
-          v-for="st in states"
-          :key="st.id"
-          type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition"
-          :class="
-            activeState?.id === st.id
-              ? 'border-indigo-400/60 bg-indigo-500/20 text-indigo-100'
-              : 'border-[#252c3e] bg-[#171c28] text-slate-300 hover:border-[#343e56] hover:text-white'
-          "
-          @click="activeStateId = st.id"
-        >
-          <span>{{ st.label }}</span>
-          <span class="rounded-full bg-black/30 px-1.5 py-0.2 text-[10px] text-slate-400">
-            {{ st.annotations.length }}
-          </span>
-        </button>
-      </div>
-
+      <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(320px,24%)]">
+      <div class="min-w-0">
       <!-- Body: Tweet Embed + Memo List OR CalloutCanvas -->
       <div v-if="isTweetScrap && source?.origin.tweetUrl" class="grid grid-cols-1 gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(360px,580px)_1fr]">
         <div class="space-y-3">
@@ -405,11 +327,31 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-else>
+        <section v-for="state in states" :key="state.id" class="border-b border-[#232938]">
+        <h3 v-if="states.length > 1" class="bg-[#11151e] px-4 py-3 text-sm font-semibold text-slate-200 sm:px-6">{{ state.label }}</h3>
         <CalloutCanvas
           :scrap="draft"
-          :state="activeState"
-          @update-annotations="onUpdateAnnotations"
+          :state="state"
+          :compact="states.length > 1"
+          @update-annotations="(annotations) => onUpdateAnnotations(annotations, state.id)"
         />
+        </section>
+      </div>
+      </div>
+      <aside v-if="source" class="border-t border-[#232938] bg-[#151a25] p-4 xl:border-l xl:border-t-0">
+        <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Source</h3>
+        <button type="button" class="group w-full text-left" @click="openSource">
+          <img v-if="getSourceImageUrl(source)" :src="getSourceImageUrl(source)!" :alt="source.title" class="mb-2 max-h-64 w-full rounded-lg object-contain bg-[#0e1118]" />
+          <span class="text-xs font-medium text-slate-200 group-hover:text-indigo-300">{{ source.title }}</span>
+          <span class="mt-2 flex items-center gap-1 text-xs text-indigo-300"><ExternalLink class="h-3.5 w-3.5" />Sourceを開く</span>
+        </button>
+        <div v-if="game" class="mt-6 border-t border-[#2a3141] pt-4">
+          <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Game</h3>
+          <button type="button" class="w-full rounded-lg border border-[#30394d] bg-[#1b2230] p-3 text-left text-sm font-medium text-slate-200 hover:border-indigo-400/60 hover:text-indigo-200" @click="openGame">
+            {{ game.title }} <span class="mt-1 block text-xs font-normal text-indigo-300">ゲームの画面一覧を見る</span>
+          </button>
+        </div>
+      </aside>
       </div>
     </div>
   </main>

@@ -291,7 +291,7 @@ async function copyForDeepResearch() {
           ref="textareaRef"
           v-model="draftText"
           rows="10"
-          placeholder="Markdownで知見を記入... 例: [[立体感の出し方]] や [[押下時の沈み込み・縮小]] でドリルダウンリンクを作成できます。"
+          placeholder="Markdownで知見を記入... 例: [[立体感]] や [[押下時の沈み込み・縮小]] でドリルダウンリンクを作成できます。"
           class="w-full rounded-lg border border-[#2a3347] bg-[#0d1119] p-3 font-mono text-xs leading-relaxed text-slate-200 outline-none focus:border-indigo-500/60"
         />
         <p class="text-[11px] text-slate-500">

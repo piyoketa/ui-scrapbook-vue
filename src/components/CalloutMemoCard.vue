@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, GripVertical, Tag, Trash2 } from 'lucide-vue-next'
+import { Check, Tag, Trash2 } from 'lucide-vue-next'
 import type { AnnotationItem, ThemeItem } from '../types/scrapbook'
 import { getThemePathLabels } from '../utils/tree'
 
@@ -44,40 +44,8 @@ function onThemeSelect(e: Event) {
     @mouseleave="emit('hover', null)"
     @click="emit('select', annotation.id)"
   >
-    <div class="mb-2 flex items-center justify-between gap-2">
-      <span
-        class="inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold"
-        :class="
-          isHighlighted
-            ? 'bg-pink-500 text-white'
-            : 'bg-pink-500/20 text-pink-300'
-        "
-      >
-        {{ index }}
-      </span>
-
-      <div v-if="canEdit" class="flex items-center gap-1">
-        <GripVertical
-          class="h-3.5 w-3.5 text-slate-600"
-          title="画像上のピンをドラッグして位置移動"
-        />
-        <button
-          type="button"
-          class="rounded px-1.5 py-0.5 text-[11px] text-slate-400 hover:bg-[#252d3f] hover:text-slate-100"
-          @click.stop="emit('toggleEdit', annotation.id)"
-        >
-          <Check v-if="isEditing" class="h-3.5 w-3.5 text-emerald-400" />
-          <span v-else>編集</span>
-        </button>
-        <button
-          type="button"
-          class="rounded p-1 text-slate-500 hover:bg-rose-500/15 hover:text-rose-400"
-          title="メモを削除"
-          @click.stop="emit('remove', annotation.id)"
-        >
-          <Trash2 class="h-3.5 w-3.5" />
-        </button>
-      </div>
+    <div v-if="annotation.themeIds.length" class="mb-2 space-y-1 text-xs font-semibold text-indigo-200">
+      <div v-for="tid in annotation.themeIds" :key="tid">{{ getThemePathLabels(themes, tid).slice(-2).join('\uff1a') }}</div>
     </div>
 
     <template v-if="canEdit && isEditing">
@@ -129,16 +97,13 @@ function onThemeSelect(e: Event) {
       <p class="whitespace-pre-wrap text-xs leading-relaxed text-slate-200">
         {{ annotation.comment || '（メモ未入力）' }}
       </p>
-      <div v-if="annotation.themeIds.length > 0" class="mt-2.5 flex flex-wrap gap-1">
-        <span
-          v-for="tid in annotation.themeIds"
-          :key="tid"
-          class="rounded border border-[#2d3548] bg-[#1c2333] px-1.5 py-0.5 text-[10px] text-indigo-200"
-          :title="getThemePathLabels(themes, tid).join(' / ')"
-        >
-          {{ themeMap.get(tid)?.name ?? tid }}
-        </span>
-      </div>
+
     </template>
+    <div v-if="canEdit" class="mt-3 flex justify-end gap-1 border-t border-[#2a3141] pt-2">
+      <button type="button" class="rounded px-2 py-1 text-[11px] text-slate-400 hover:bg-[#252d3f] hover:text-slate-100" @click.stop="emit('toggleEdit', annotation.id)">
+        <span v-if="isEditing" class="inline-flex items-center gap-1"><Check class="h-3.5 w-3.5" />編集を終了</span><span v-else>編集</span>
+      </button>
+      <button type="button" class="rounded p-1 text-slate-500 hover:bg-rose-500/15 hover:text-rose-400" title="メモを削除" @click.stop="emit('remove', annotation.id)"><Trash2 class="h-3.5 w-3.5" /></button>
+    </div>
   </div>
 </template>

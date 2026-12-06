@@ -5,20 +5,20 @@ import { useScrapbookStore } from '../stores/useScrapbookStore'
 import type { SourceKind } from '../types/scrapbook'
 import ThemeTreeRow from './ThemeTreeRow.vue'
 
+const emit = defineEmits<{ openGame: [gameId: string] }>()
+
 const {
   bundle,
   themeTree,
   selectedThemeId,
   selectedGameId,
   selectedSourceKind,
-  sourceMap,
 } = useScrapbookStore()
 
 const gameCounts = computed(() => {
   const counts = new Map<string, number>()
-  for (const scrap of bundle.value.scraps) {
-    const source = sourceMap.value.get(scrap.sourceId)
-    if (source?.gameId) {
+  for (const source of bundle.value.sources) {
+    if (source.gameId) {
       counts.set(source.gameId, (counts.get(source.gameId) ?? 0) + 1)
     }
   }
@@ -35,10 +35,6 @@ const sourceKinds: Array<{ value: SourceKind | 'all'; label: string; icon: unkno
 
 function toggleTheme(id: string) {
   selectedThemeId.value = selectedThemeId.value === id ? null : id
-}
-
-function toggleGame(id: string) {
-  selectedGameId.value = selectedGameId.value === id ? null : id
 }
 
 function resetFilters() {
@@ -122,7 +118,7 @@ function resetFilters() {
                 ? 'bg-indigo-500/20 text-indigo-200 ring-1 ring-indigo-500/40'
                 : 'text-slate-300 hover:bg-[#1a202d]'
             "
-            @click="toggleGame(game.id)"
+            @click="emit('openGame', game.id)"
           >
             <span class="flex items-center gap-2 truncate">
               <Gamepad2 class="h-3.5 w-3.5 shrink-0 text-slate-500" />

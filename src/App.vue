@@ -9,6 +9,7 @@ import ScrapDetailView from './components/ScrapDetailView.vue'
 import SourceView from './components/SourceView.vue'
 import NewScrapModal from './components/NewScrapModal.vue'
 import ThemeManagerModal from './components/ThemeManagerModal.vue'
+import GameDetailView from './components/GameDetailView.vue'
 
 const {
   loadBundle,
@@ -19,6 +20,7 @@ const {
 } = useScrapbookStore()
 
 const activeScrapId = ref<string | null>(null)
+const activeGameId = ref<string | null>(null)
 const activeSourcePage = ref<{ sourceId: string; highlightScrapId?: string | null } | null>(
   null
 )
@@ -32,6 +34,13 @@ const VALID_KINDS = new Set<SourceKind>(['screenshot', 'tweet', 'video', 'web', 
 
 function applyUrlToState() {
   const params = new URLSearchParams(window.location.search)
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+  const gameMatch = window.location.pathname.slice(base.length).match(/^\/games\/([^/]+)\/?$/)
+  try {
+    activeGameId.value = gameMatch ? decodeURIComponent(gameMatch[1]!) : params.get('fromGame')
+  } catch {
+    activeGameId.value = null
+  }
   selectedThemeId.value = params.get('theme') || null
   selectedGameId.value = params.get('game') || null
 
@@ -62,18 +71,24 @@ function buildUrlFromState(): string {
   if (searchQuery.value.trim()) params.set('q', searchQuery.value)
 
   if (activeSourcePage.value) {
+    if (activeGameId.value) params.set('fromGame', activeGameId.value)
     params.set('view', 'source')
     params.set('id', activeSourcePage.value.sourceId)
     if (activeSourcePage.value.highlightScrapId) {
       params.set('scrap', activeSourcePage.value.highlightScrapId)
     }
   } else if (activeScrapId.value) {
+    if (activeGameId.value) params.set('fromGame', activeGameId.value)
     params.set('view', 'scrap')
     params.set('id', activeScrapId.value)
   }
 
   const qs = params.toString()
-  return qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+  const base = import.meta.env.BASE_URL
+  const path = activeGameId.value && !activeSourcePage.value && !activeScrapId.value
+    ? `${base}games/${encodeURIComponent(activeGameId.value)}`
+    : base
+  return qs ? `${path}?${qs}` : path
 }
 
 function syncUrl(replace = false) {
@@ -98,7 +113,7 @@ function onPopState() {
 }
 
 watch(
-  [selectedThemeId, selectedGameId, selectedSourceKind, activeScrapId, activeSourcePage],
+  [selectedThemeId, selectedGameId, selectedSourceKind, activeScrapId, activeSourcePage, activeGameId],
   () => {
     syncUrl(false)
   },
@@ -131,10 +146,25 @@ function openDetail(scrapId: string) {
 
 function openSource(sourceId: string, highlightScrapId?: string) {
   activeSourcePage.value = { sourceId, highlightScrapId }
+  activeScrapId.value = null
+  window.scrollTo({ top: 0 })
+}
+
+function openGame(gameId: string) {
+  activeGameId.value = gameId
+  activeSourcePage.value = null
+  activeScrapId.value = null
   window.scrollTo({ top: 0 })
 }
 
 function backToList() {
+  activeGameId.value = null
+  activeSourcePage.value = null
+  activeScrapId.value = null
+  window.scrollTo({ top: 0 })
+}
+
+function backFromSource() {
   activeSourcePage.value = null
   activeScrapId.value = null
   window.scrollTo({ top: 0 })
@@ -142,6 +172,7 @@ function backToList() {
 
 function openNewScrap(initialSourceId: string | null = null) {
   activeSourcePage.value = null
+  activeGameId.value = null
   newScrapInitialSourceId.value = initialSourceId
   showNewScrapModal.value = true
 }
@@ -166,7 +197,8 @@ function onScrapCreated(scrapId: string) {
       v-if="activeSourcePage"
       :source-id="activeSourcePage.sourceId"
       :highlight-scrap-id="activeSourcePage.highlightScrapId"
-      @back="backToList"
+      :from-game="!!activeGameId"
+      @back="backFromSource"
       @open-scrap="openDetail"
       @crop-from-source="(sourceId) => openNewScrap(sourceId)"
     />
@@ -177,11 +209,19 @@ function onScrapCreated(scrapId: string) {
       :scrap-id="activeScrapId"
       @back="backToList"
       @open-source="openSource"
+      @open-game="openGame"
+    />
+
+    <GameDetailView
+      v-else-if="activeGameId"
+      :game-id="activeGameId"
+      @back="backToList"
+      @open-source="openSource"
     />
 
     <!-- Main Library View -->
     <div v-else class="mx-auto flex max-w-[1680px] flex-col lg:flex-row">
-      <ThemeSidebar />
+      <ThemeSidebar @open-game="openGame" />
       <ScrapGrid
         @open-detail="openDetail"
         @open-source="openSource"
