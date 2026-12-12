@@ -3,6 +3,7 @@ import path from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin, ResolvedConfig } from 'vite'
 import type {
+  ArticleItem,
   GameItem,
   ScrapItem,
   ScrapbookBundle,
@@ -103,6 +104,7 @@ export function buildBundleFromDisk(dataDir: string): ScrapbookBundle {
   ensureDir(dataDir)
   ensureDir(path.join(dataDir, 'sources'))
   ensureDir(path.join(dataDir, 'scraps'))
+  ensureDir(path.join(dataDir, 'articles'))
   ensureDir(path.join(dataDir, 'elements'))
 
   const themesDoc = readJsonSafe<{ themes?: ThemeItem[] }>(path.join(dataDir, 'themes.json'), {
@@ -134,6 +136,19 @@ export function buildBundleFromDisk(dataDir: string): ScrapbookBundle {
   }
   scraps.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
+  const articlesDir = path.join(dataDir, 'articles')
+  const articles: ArticleItem[] = []
+  if (fs.existsSync(articlesDir)) {
+    for (const entry of fs.readdirSync(articlesDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue
+      const metaPath = path.join(articlesDir, entry.name, 'article.json')
+      if (!fs.existsSync(metaPath)) continue
+      const item = readJsonSafe<ArticleItem | null>(metaPath, null)
+      if (item) articles.push(item)
+    }
+  }
+  articles.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+
   const elementsDir = path.join(dataDir, 'elements')
   const notes: Record<string, string> = {}
   if (fs.existsSync(elementsDir)) {
@@ -150,6 +165,7 @@ export function buildBundleFromDisk(dataDir: string): ScrapbookBundle {
     games: gamesDoc.games ?? [],
     sources,
     scraps,
+    articles,
     notes,
   }
 }
@@ -370,6 +386,65 @@ export function scrapbookDataPlugin(): Plugin {
             const scrapDir = path.join(dataDir, 'scraps', id)
             if (fs.existsSync(scrapDir)) {
               fs.rmSync(scrapDir, { recursive: true, force: true })
+            }
+            const bundle = rebuildIndexFile(dataDir)
+            sendJson(res, 200, { ok: true, bundle })
+            return
+          }
+
+          // POST /articles
+          if (method === 'POST' && urlPath === '/articles') {
+            const body = await readBodyJson(req)
+            const article = body.article as ArticleItem
+            const id = sanitizeId(article.id)
+            const articleDir = path.join(dataDir, 'articles', id)
+            ensureDir(articleDir)
+
+            if (typeof body.thumbnailDataUrl === 'string' && body.thumbnailDataUrl.length > 0) {
+              const { ext, buffer } = decodeBase64DataUrl(body.thumbnailDataUrl)
+              const fileName = `thumb.${ext}`
+              fs.writeFileSync(path.join(articleDir, fileName), buffer)
+              article.thumbnailFile = fileName
+            }
+
+            writeJsonPretty(path.join(articleDir, 'article.json'), { ...article, id })
+            const bundle = rebuildIndexFile(dataDir)
+            sendJson(res, 201, { article: { ...article, id }, bundle })
+            return
+          }
+
+          // PUT /articles/:id
+          if (method === 'PUT' && urlPath.startsWith('/articles/')) {
+            const id = sanitizeId(urlPath.slice('/articles/'.length))
+            const body = await readBodyJson(req)
+            const article = body.article as ArticleItem
+            const articleDir = path.join(dataDir, 'articles', id)
+            ensureDir(articleDir)
+
+            if (typeof body.thumbnailDataUrl === 'string' && body.thumbnailDataUrl.length > 0) {
+              const { ext, buffer } = decodeBase64DataUrl(body.thumbnailDataUrl)
+              const fileName = `thumb.${ext}`
+              fs.writeFileSync(path.join(articleDir, fileName), buffer)
+              article.thumbnailFile = fileName
+            }
+
+            const updated: ArticleItem = {
+              ...article,
+              id,
+              updatedAt: new Date().toISOString(),
+            }
+            writeJsonPretty(path.join(articleDir, 'article.json'), updated)
+            const bundle = rebuildIndexFile(dataDir)
+            sendJson(res, 200, { article: updated, bundle })
+            return
+          }
+
+          // DELETE /articles/:id
+          if (method === 'DELETE' && urlPath.startsWith('/articles/')) {
+            const id = sanitizeId(urlPath.slice('/articles/'.length))
+            const articleDir = path.join(dataDir, 'articles', id)
+            if (fs.existsSync(articleDir)) {
+              fs.rmSync(articleDir, { recursive: true, force: true })
             }
             const bundle = rebuildIndexFile(dataDir)
             sendJson(res, 200, { ok: true, bundle })

@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import type {
+  ArticleItem,
   GameItem,
   ScrapItem,
   ScrapStateItem,
@@ -19,6 +20,7 @@ const bundle = ref<ScrapbookBundle>({
   games: [],
   sources: [],
   scraps: [],
+  articles: [],
 })
 
 const loading = ref(false)
@@ -90,6 +92,42 @@ const filteredScraps = computed(() => {
         ...allStates.map((s) => s.label),
         ...allAnnotations.map((a) => a.comment),
         ...getAllScrapThemeIds(scrap).map((tid) => themeMap.value.get(tid)?.name ?? ''),
+      ]
+        .join(' ')
+        .toLowerCase()
+      if (!haystack.includes(q)) return false
+    }
+
+    return true
+  })
+})
+
+const filteredArticles = computed<ArticleItem[]>(() => {
+  const articles = bundle.value.articles ?? []
+  if (articles.length === 0) return []
+  if (selectedGameId.value) return []
+  if (selectedSourceKind.value !== 'all' && selectedSourceKind.value !== 'web') return []
+
+  const themeIds = selectedThemeId.value
+    ? getDescendantThemeIds(bundle.value.themes, selectedThemeId.value)
+    : null
+  const q = searchQuery.value.trim().toLowerCase()
+
+  return articles.filter((article) => {
+    if (themeIds) {
+      const hasMatchingTheme = article.themeIds.some((tid) => themeIds.has(tid))
+      if (!hasMatchingTheme) return false
+    }
+
+    if (q) {
+      const haystack = [
+        article.title,
+        article.siteName ?? '',
+        article.author ?? '',
+        article.description ?? '',
+        article.note ?? '',
+        article.url,
+        ...article.themeIds.map((tid) => themeMap.value.get(tid)?.name ?? ''),
       ]
         .join(' ')
         .toLowerCase()
@@ -266,6 +304,13 @@ function getSourceImageUrl(source: SourceItem): string | null {
   return `${import.meta.env.BASE_URL}data/sources/${encodeURIComponent(source.id)}/${encodeURIComponent(source.image.file)}`
 }
 
+function getArticleThumbnailUrl(article: ArticleItem): string | null {
+  if (article.thumbnailFile) {
+    return `${import.meta.env.BASE_URL}data/articles/${encodeURIComponent(article.id)}/${encodeURIComponent(article.thumbnailFile)}?v=${encodeURIComponent(article.updatedAt)}`
+  }
+  return article.thumbnailUrl ?? null
+}
+
 export function useScrapbookStore() {
   return {
     isDevBuild,
@@ -286,6 +331,7 @@ export function useScrapbookStore() {
     sourceMap,
     themeTree,
     filteredScraps,
+    filteredArticles,
     loadBundle,
     saveThemes,
     saveGames,
@@ -297,5 +343,6 @@ export function useScrapbookStore() {
     deleteScrap,
     getScrapImageUrl,
     getSourceImageUrl,
+    getArticleThumbnailUrl,
   }
 }

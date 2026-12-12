@@ -86,12 +86,29 @@ export interface GameItem {
   url?: string
 }
 
+export interface ArticleItem {
+  id: string
+  kind?: 'web' | 'tweet'
+  title: string
+  url: string
+  siteName?: string
+  author?: string
+  description?: string
+  thumbnailFile?: string
+  thumbnailUrl?: string
+  themeIds: string[]
+  note?: string
+  createdAt: string
+  updatedAt: string
+}
+
 export interface ScrapbookBundle {
   generatedAt: string
   themes: ThemeItem[]
   games: GameItem[]
   sources: SourceItem[]
   scraps: ScrapItem[]
+  articles?: ArticleItem[]
   notes?: Record<string, string>
 }
 

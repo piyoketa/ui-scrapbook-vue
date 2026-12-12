@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { FolderOpen, Plus, Tag } from 'lucide-vue-next'
+import { BookOpen, FolderOpen, Plus, Tag } from 'lucide-vue-next'
 import { useScrapbookStore } from '../stores/useScrapbookStore'
 import type { ScrapItem, ThemeItem } from '../types/scrapbook'
 import { getAllScrapThemeIds } from '../utils/scrapStates'
 import { getDescendantThemeIds, getThemePathLabels } from '../utils/tree'
+import ArticleCard from './ArticleCard.vue'
 import ElementNotePanel from './ElementNotePanel.vue'
 import ScrapCard from './ScrapCard.vue'
 
@@ -17,6 +18,7 @@ const emit = defineEmits<{
 const {
   bundle,
   filteredScraps,
+  filteredArticles,
   selectedThemeId,
   selectedGameId,
   themeMap,
@@ -105,6 +107,31 @@ const activeHeaderTitle = computed(() => {
 
     <!-- Theme / Element / Perspective Markdown Note Panel -->
     <ElementNotePanel />
+
+    <!-- Guide Articles Section (above scraps) -->
+    <section
+      v-if="!loading && !error && filteredArticles.length > 0"
+      class="mb-7 space-y-3"
+    >
+      <div class="flex items-center justify-between border-b border-[#22293a] pb-2">
+        <div class="flex items-center gap-2">
+          <BookOpen class="h-4 w-4 text-amber-400" />
+          <h3 class="text-sm font-bold text-slate-100">解説記事</h3>
+          <span class="rounded-full bg-[#1d2434] px-2 py-0.5 text-[11px] font-medium tabular-nums text-amber-200">
+            {{ filteredArticles.length }}件
+          </span>
+        </div>
+        <span class="text-[11px] text-slate-400">テーマ全体の視点・考え方</span>
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <ArticleCard
+          v-for="article in filteredArticles"
+          :key="article.id"
+          :article="article"
+        />
+      </div>
+    </section>
 
     <!-- Loading / Error -->
     <div

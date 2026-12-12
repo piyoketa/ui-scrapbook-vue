@@ -12,7 +12,7 @@ const emit = defineEmits<{
   select: [id: string]
 }>()
 
-const expanded = ref(true)
+const expanded = ref(false)
 </script>
 
 <template>
