@@ -10,6 +10,7 @@ import SourceView from './components/SourceView.vue'
 import NewScrapModal from './components/NewScrapModal.vue'
 import ThemeManagerModal from './components/ThemeManagerModal.vue'
 import GameDetailView from './components/GameDetailView.vue'
+import ButtonPlayground from './components/ButtonPlayground.vue'
 
 const {
   loadBundle,
@@ -21,6 +22,7 @@ const {
 
 const activeScrapId = ref<string | null>(null)
 const activeGameId = ref<string | null>(null)
+const activePlayground = ref(false)
 const activeSourcePage = ref<{ sourceId: string; highlightScrapId?: string | null } | null>(
   null
 )
@@ -51,13 +53,20 @@ function applyUrlToState() {
   const view = params.get('view')
   const id = params.get('id')
   const scrapParam = params.get('scrap')
-  if (view === 'source' && id) {
+  if (view === 'playground') {
+    activePlayground.value = true
+    activeSourcePage.value = null
+    activeScrapId.value = null
+  } else if (view === 'source' && id) {
+    activePlayground.value = false
     activeSourcePage.value = { sourceId: id, highlightScrapId: scrapParam || null }
     activeScrapId.value = null
   } else if (view === 'scrap' && id) {
+    activePlayground.value = false
     activeScrapId.value = id
     activeSourcePage.value = null
   } else {
+    activePlayground.value = false
     activeSourcePage.value = null
     activeScrapId.value = null
   }
@@ -70,7 +79,9 @@ function buildUrlFromState(): string {
   if (selectedSourceKind.value !== 'all') params.set('kind', selectedSourceKind.value)
   if (searchQuery.value.trim()) params.set('q', searchQuery.value)
 
-  if (activeSourcePage.value) {
+  if (activePlayground.value) {
+    params.set('view', 'playground')
+  } else if (activeSourcePage.value) {
     if (activeGameId.value) params.set('fromGame', activeGameId.value)
     params.set('view', 'source')
     params.set('id', activeSourcePage.value.sourceId)
@@ -113,7 +124,7 @@ function onPopState() {
 }
 
 watch(
-  [selectedThemeId, selectedGameId, selectedSourceKind, activeScrapId, activeSourcePage, activeGameId],
+  [selectedThemeId, selectedGameId, selectedSourceKind, activeScrapId, activeSourcePage, activeGameId, activePlayground],
   () => {
     syncUrl(false)
   },
@@ -157,7 +168,16 @@ function openGame(gameId: string) {
   window.scrollTo({ top: 0 })
 }
 
+function openPlayground() {
+  activePlayground.value = true
+  activeGameId.value = null
+  activeSourcePage.value = null
+  activeScrapId.value = null
+  window.scrollTo({ top: 0 })
+}
+
 function backToList() {
+  activePlayground.value = false
   activeGameId.value = null
   activeSourcePage.value = null
   activeScrapId.value = null
@@ -188,13 +208,21 @@ function onScrapCreated(scrapId: string) {
 <template>
   <div class="min-h-screen bg-[#0d1016] text-[#e6eaf2]">
     <HeaderBar
+      :active-playground="activePlayground"
       @open-new-scrap="openNewScrap(null)"
       @open-theme-manager="showThemeManager = true"
+      @open-playground="openPlayground"
+    />
+
+    <!-- Button Playground View -->
+    <ButtonPlayground
+      v-if="activePlayground"
+      @back="backToList"
     />
 
     <!-- Source Full-Page View -->
     <SourceView
-      v-if="activeSourcePage"
+      v-else-if="activeSourcePage"
       :source-id="activeSourcePage.sourceId"
       :highlight-scrap-id="activeSourcePage.highlightScrapId"
       :from-game="!!activeGameId"
@@ -220,7 +248,7 @@ function onScrapCreated(scrapId: string) {
     />
 
     <!-- Main Library View -->
-    <div v-else class="mx-auto flex max-w-[1680px] flex-col lg:flex-row">
+    <div v-else class="flex w-full flex-col lg:flex-row">
       <ThemeSidebar @open-game="openGame" />
       <ScrapGrid
         @open-detail="openDetail"

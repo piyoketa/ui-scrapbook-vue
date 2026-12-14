@@ -25,8 +25,15 @@ const {
   sourceMap,
   selectedThemeId,
   pixelatedMode,
+  cardSize,
   getScrapImageUrl,
 } = useScrapbookStore()
+
+const stageSizeClass = computed(() => {
+  if (cardSize.value === 'lg') return 'aspect-video p-2'
+  if (cardSize.value === 'sm') return 'h-40 p-3'
+  return 'h-48 p-4'
+})
 
 const source = computed(() => sourceMap.value.get(props.scrap.sourceId))
 const game = computed(() =>
@@ -143,7 +150,8 @@ const sourceIcon = computed(() => {
 
     <div
       v-else
-      class="checker-stage relative flex h-48 items-center justify-center overflow-hidden p-4 border-b border-[#222838]"
+      class="checker-stage relative flex items-center justify-center overflow-hidden border-b border-[#222838]"
+      :class="stageSizeClass"
     >
       <img
         :src="getScrapImageUrl(scrap, activeState)"

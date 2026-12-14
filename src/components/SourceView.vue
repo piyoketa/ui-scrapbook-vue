@@ -211,7 +211,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
 </script>
 
 <template>
-  <main v-if="source && draft" class="mx-auto w-full max-w-[1680px] px-4 py-4 sm:px-6 space-y-5">
+  <main v-if="source && draft" class="w-full px-4 py-4 sm:px-6 space-y-5">
     <div class="overflow-hidden rounded-2xl border border-[#252c3d] bg-[#121620] shadow-xl">
       <!-- Page Top Bar -->
       <div

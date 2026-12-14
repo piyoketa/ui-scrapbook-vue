@@ -16,9 +16,14 @@ import { useScrapbookStore } from '../stores/useScrapbookStore'
 const referencesUrl = `${import.meta.env.BASE_URL}references.html`
 const homeUrl = import.meta.env.BASE_URL
 
+const props = defineProps<{
+  activePlayground?: boolean
+}>()
+
 const emit = defineEmits<{
   openNewScrap: []
   openThemeManager: []
+  openPlayground: []
 }>()
 
 const {
@@ -34,7 +39,7 @@ const {
   <header
     class="sticky top-0 z-30 border-b border-[#232938] bg-[#10141d]/95 backdrop-blur-md"
   >
-    <div class="mx-auto flex max-w-[1680px] flex-wrap items-center gap-3 px-4 py-3 lg:px-6">
+    <div class="flex w-full flex-wrap items-center gap-3 px-4 py-3 lg:px-6">
       <!-- Brand -->
       <div class="flex items-center gap-2.5">
         <a :href="homeUrl" aria-label="トップページへ" class="flex items-center gap-2.5 rounded-lg text-left transition hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400">
@@ -77,6 +82,21 @@ const {
 
       <!-- Actions -->
       <div class="flex items-center gap-2">
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition"
+          :class="
+            props.activePlayground
+              ? 'border-amber-400/60 bg-amber-500/15 text-amber-200'
+              : 'border-[#262d3d] bg-[#161b26] text-slate-300 hover:border-amber-400/50 hover:text-amber-200'
+          "
+          title="ボタンのシルエットや手触りを試す実験室を開く"
+          @click="emit('openPlayground')"
+        >
+          <Sparkles class="h-3.5 w-3.5 text-amber-400" />
+          <span class="hidden sm:inline">ボタン実験室</span>
+        </button>
+
         <a
           :href="referencesUrl"
           class="inline-flex items-center gap-1.5 rounded-lg border border-[#262d3d] bg-[#161b26] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:border-indigo-400/50 hover:text-indigo-200"

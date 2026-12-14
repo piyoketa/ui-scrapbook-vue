@@ -27,6 +27,9 @@ const {
   loading,
   error,
   canEdit,
+  cardSize,
+  setCardSize,
+  cardGridClass,
 } = useScrapbookStore()
 
 const selectedTheme = computed<ThemeItem | null>(() =>
@@ -102,6 +105,25 @@ const activeHeaderTitle = computed(() => {
           {{ filteredScraps.length }} 件のUI切り抜きを表示中
           <span v-if="searchQuery">（検索: "{{ searchQuery }}"）</span>
         </p>
+      </div>
+
+      <!-- Card Size Switcher -->
+      <div class="inline-flex items-center gap-1 rounded-lg border border-[#262d3d] bg-[#141923] p-1 text-xs">
+        <span class="px-2 text-[11px] text-slate-400">カードサイズ</span>
+        <button
+          v-for="opt in ([{ id: 'sm', label: '小' }, { id: 'md', label: '中' }, { id: 'lg', label: '大（2列）' }] as const)"
+          :key="opt.id"
+          type="button"
+          class="rounded-md px-2.5 py-1 text-[11px] font-medium transition"
+          :class="
+            cardSize === opt.id
+              ? 'bg-indigo-500 text-white shadow-sm'
+              : 'text-slate-300 hover:bg-[#1e2536] hover:text-white'
+          "
+          @click="setCardSize(opt.id)"
+        >
+          {{ opt.label }}
+        </button>
       </div>
     </div>
 
@@ -181,7 +203,8 @@ const activeHeaderTitle = computed(() => {
 
         <div
           v-if="group.scraps.length > 0"
-          class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+          class="grid items-start"
+          :class="cardGridClass"
         >
           <ScrapCard
             v-for="scrap in group.scraps"
@@ -229,7 +252,8 @@ const activeHeaderTitle = computed(() => {
     <!-- Standard Card Grid -->
     <div
       v-else
-      class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+      class="grid items-start"
+      :class="cardGridClass"
     >
       <ScrapCard
         v-for="scrap in filteredScraps"

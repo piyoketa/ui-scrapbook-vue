@@ -1,0 +1,23 @@
+@import '@fontsource/kaisei-tokumin/500.css';
+@import '@fontsource/eb-garamond/600.css';
+
+@font-face {
+  font-family: 'Roge Sevens Numerals';
+  src: url('../assets/fonts/RogeSevensNumerals-Regular.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0030-0039, U+FF10-FF19;
+}
+
+@font-face {
+  font-family: 'MaruMonica';
+  src: url('../assets/fonts/x12y16pxMaruMonica.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --rs-font-game: 'Roge Sevens Numerals', 'EB Garamond', 'Kaisei Tokumin', serif;
+}

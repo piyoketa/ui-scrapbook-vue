@@ -6,7 +6,7 @@ import { getScrapStates } from '../utils/scrapStates'
 
 const props = defineProps<{ gameId: string }>()
 const emit = defineEmits<{ back: []; openSource: [sourceId: string] }>()
-const { bundle, gameMap, loading, error, getSourceImageUrl } = useScrapbookStore()
+const { bundle, gameMap, loading, error, getSourceImageUrl, cardSize, setCardSize, cardGridClass } = useScrapbookStore()
 
 const game = computed(() => gameMap.value.get(props.gameId))
 const sources = computed(() => bundle.value.sources
@@ -23,7 +23,7 @@ const scrapCounts = computed(() => {
 </script>
 
 <template>
-  <main class="mx-auto w-full max-w-[1680px] px-4 py-6 sm:px-6">
+  <main class="w-full px-4 py-6 sm:px-6">
     <button type="button" class="mb-5 inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white" @click="emit('back')">
       <ArrowLeft class="h-4 w-4" />一覧へ戻る
     </button>
@@ -42,9 +42,28 @@ const scrapCounts = computed(() => {
         </a>
       </div>
 
-      <h2 class="mb-4 text-sm font-semibold text-slate-200">画面一覧</h2>
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-sm font-semibold text-slate-200">画面一覧</h2>
+        <div class="inline-flex items-center gap-1 rounded-lg border border-[#262d3d] bg-[#141923] p-1 text-xs">
+          <span class="px-2 text-[11px] text-slate-400">カードサイズ</span>
+          <button
+            v-for="opt in ([{ id: 'sm', label: '小' }, { id: 'md', label: '中' }, { id: 'lg', label: '大（2列）' }] as const)"
+            :key="opt.id"
+            type="button"
+            class="rounded-md px-2.5 py-1 text-[11px] font-medium transition"
+            :class="
+              cardSize === opt.id
+                ? 'bg-indigo-500 text-white shadow-sm'
+                : 'text-slate-300 hover:bg-[#1e2536] hover:text-white'
+            "
+            @click="setCardSize(opt.id)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+      </div>
       <p v-if="sources.length === 0" class="rounded-xl border border-dashed border-[#30394d] p-8 text-center text-sm text-slate-400">このゲームの画面はまだ登録されていません。</p>
-      <div v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+      <div v-else class="grid" :class="cardGridClass">
         <button v-for="source in sources" :key="source.id" type="button" class="group overflow-hidden rounded-xl border border-[#293143] bg-[#151a24] text-left transition hover:border-indigo-400/60 hover:bg-[#1b2230]" @click="emit('openSource', source.id)">
           <div class="flex aspect-video items-center justify-center bg-[#0c0f16]">
             <img v-if="getSourceImageUrl(source)" :src="getSourceImageUrl(source)!" :alt="source.title" class="h-full w-full object-contain" loading="lazy" />

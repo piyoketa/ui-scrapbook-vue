@@ -35,6 +35,26 @@ const selectedSourceKind = ref<SourceKind | 'all'>('all')
 const searchQuery = ref('')
 const pixelatedMode = ref(true)
 
+export type CardSize = 'sm' | 'md' | 'lg'
+const CARD_SIZE_KEY = 'ui-library:card-size'
+function loadCardSize(): CardSize {
+  if (typeof window === 'undefined') return 'md'
+  const v = window.localStorage.getItem(CARD_SIZE_KEY)
+  return v === 'sm' || v === 'md' || v === 'lg' ? v : 'md'
+}
+const cardSize = ref<CardSize>(loadCardSize())
+function setCardSize(size: CardSize) {
+  cardSize.value = size
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(CARD_SIZE_KEY, size)
+  }
+}
+const cardGridClass = computed(() => {
+  if (cardSize.value === 'lg') return 'grid-cols-1 gap-5 md:grid-cols-2'
+  if (cardSize.value === 'sm') return 'grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5'
+  return 'grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'
+})
+
 const canEdit = computed(() => isDevBuild && !previewReadOnly.value)
 
 const themeMap = computed(() => new Map(bundle.value.themes.map((t) => [t.id, t])))
@@ -325,6 +345,9 @@ export function useScrapbookStore() {
     selectedSourceKind,
     searchQuery,
     pixelatedMode,
+    cardSize,
+    setCardSize,
+    cardGridClass,
     themeMap,
     themeCountMap,
     gameMap,
