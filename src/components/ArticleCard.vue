@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { BookOpen, ExternalLink, Globe, MessageSquareQuote, Tag } from 'lucide-vue-next'
+import { BookOpen, ExternalLink, Globe, Hash, MessageSquareQuote, Star, Tag } from 'lucide-vue-next'
 import { useScrapbookStore } from '../stores/useScrapbookStore'
 import type { ArticleItem } from '../types/scrapbook'
 import TweetEmbed from './TweetEmbed.vue'
@@ -9,7 +9,7 @@ const props = defineProps<{
   article: ArticleItem
 }>()
 
-const { themeMap, selectedThemeId, getArticleThumbnailUrl } = useScrapbookStore()
+const { themeMap, selectedThemeId, selectedTag, isFavorite, toggleFavorite, getArticleThumbnailUrl } = useScrapbookStore()
 
 const isTweetArticle = computed(
   () =>
@@ -55,16 +55,29 @@ const themeBadges = computed(() =>
         <span class="truncate font-medium text-slate-300">{{ domainLabel }}</span>
         <span v-if="article.author" class="truncate text-slate-500">· {{ article.author }}</span>
       </div>
-      <a
-        :href="article.url"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-slate-400 transition hover:bg-[#1b2232] hover:text-amber-200"
-        title="元のツイートを開く"
-      >
-        <span>開く</span>
-        <ExternalLink class="h-3 w-3" />
-      </a>
+      <div class="flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          class="inline-flex items-center justify-center rounded p-1 text-slate-400 transition hover:bg-[#1b2232] hover:text-amber-300"
+          :title="isFavorite('article', article.id) ? 'お気に入り解除' : 'お気に入りに追加'"
+          @click.stop="toggleFavorite('article', article.id)"
+        >
+          <Star
+            class="h-3.5 w-3.5"
+            :class="isFavorite('article', article.id) ? 'fill-amber-400 text-amber-400' : ''"
+          />
+        </button>
+        <a
+          :href="article.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-slate-400 transition hover:bg-[#1b2232] hover:text-amber-200"
+          title="元のツイートを開く"
+        >
+          <span>開く</span>
+          <ExternalLink class="h-3 w-3" />
+        </a>
+      </div>
     </div>
 
     <!-- Tweet Embed -->
@@ -86,7 +99,7 @@ const themeBadges = computed(() =>
         </p>
       </div>
 
-      <div v-if="themeBadges.length > 0" class="flex flex-wrap items-center gap-1.5 pt-0.5">
+      <div v-if="themeBadges.length > 0 || (article.tags && article.tags.length > 0)" class="flex flex-wrap items-center gap-1.5 pt-0.5">
         <button
           v-for="badge in themeBadges"
           :key="badge.id"
@@ -96,6 +109,21 @@ const themeBadges = computed(() =>
         >
           <Tag class="h-2.5 w-2.5 text-amber-400/80" />
           <span>{{ badge.name }}</span>
+        </button>
+        <button
+          v-for="tag in article.tags ?? []"
+          :key="`tag-${tag}`"
+          type="button"
+          class="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition"
+          :class="
+            selectedTag === tag
+              ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+              : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:border-emerald-400/60'
+          "
+          @click="selectedTag = selectedTag === tag ? null : tag"
+        >
+          <Hash class="h-2.5 w-2.5" />
+          <span>{{ tag }}</span>
         </button>
       </div>
     </div>
@@ -143,7 +171,20 @@ const themeBadges = computed(() =>
             <span class="truncate font-medium text-slate-300">{{ domainLabel }}</span>
             <span v-if="article.author" class="truncate text-slate-500">· {{ article.author }}</span>
           </div>
-          <ExternalLink class="h-3.5 w-3.5 shrink-0 text-slate-500 transition group-hover:text-amber-300" />
+          <div class="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              class="inline-flex items-center justify-center rounded p-0.5 text-slate-400 transition hover:bg-[#1b2232] hover:text-amber-300"
+              :title="isFavorite('article', article.id) ? 'お気に入り解除' : 'お気に入りに追加'"
+              @click.prevent.stop="toggleFavorite('article', article.id)"
+            >
+              <Star
+                class="h-3.5 w-3.5"
+                :class="isFavorite('article', article.id) ? 'fill-amber-400 text-amber-400' : ''"
+              />
+            </button>
+            <ExternalLink class="h-3.5 w-3.5 shrink-0 text-slate-500 transition group-hover:text-amber-300" />
+          </div>
         </div>
 
         <h3 class="text-sm font-bold leading-snug text-slate-100 transition group-hover:text-amber-200">
@@ -158,7 +199,7 @@ const themeBadges = computed(() =>
         </p>
       </div>
 
-      <div v-if="themeBadges.length > 0" class="flex flex-wrap items-center gap-1.5 pt-0.5">
+      <div v-if="themeBadges.length > 0 || (article.tags && article.tags.length > 0)" class="flex flex-wrap items-center gap-1.5 pt-0.5">
         <button
           v-for="badge in themeBadges"
           :key="badge.id"
@@ -168,6 +209,21 @@ const themeBadges = computed(() =>
         >
           <Tag class="h-2.5 w-2.5 text-amber-400/80" />
           <span>{{ badge.name }}</span>
+        </button>
+        <button
+          v-for="tag in article.tags ?? []"
+          :key="`tag-${tag}`"
+          type="button"
+          class="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition"
+          :class="
+            selectedTag === tag
+              ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+              : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:border-emerald-400/60'
+          "
+          @click.prevent.stop="selectedTag = selectedTag === tag ? null : tag"
+        >
+          <Hash class="h-2.5 w-2.5" />
+          <span>{{ tag }}</span>
         </button>
       </div>
     </div>

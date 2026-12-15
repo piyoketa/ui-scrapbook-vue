@@ -113,6 +113,9 @@ export function buildBundleFromDisk(dataDir: string): ScrapbookBundle {
   const gamesDoc = readJsonSafe<{ games?: GameItem[] }>(path.join(dataDir, 'games.json'), {
     games: [],
   })
+  const tagsDoc = readJsonSafe<{ tags?: string[] }>(path.join(dataDir, 'tags.json'), {
+    tags: [],
+  })
 
   const sourcesDir = path.join(dataDir, 'sources')
   const sources: SourceItem[] = []
@@ -163,6 +166,7 @@ export function buildBundleFromDisk(dataDir: string): ScrapbookBundle {
     generatedAt: new Date().toISOString(),
     themes: themesDoc.themes ?? [],
     games: gamesDoc.games ?? [],
+    tags: tagsDoc.tags ?? [],
     sources,
     scraps,
     articles,

@@ -32,7 +32,36 @@ const previewReadOnly = ref(false)
 const selectedThemeId = ref<string | null>(null)
 const selectedGameId = ref<string | null>(null)
 const selectedSourceKind = ref<SourceKind | 'all'>('all')
+const selectedTag = ref<string | null>(null)
+const onlyFavorites = ref(false)
 const searchQuery = ref('')
+
+const FAVORITES_KEY = 'ui-library:favorites'
+function loadFavorites(): Set<string> {
+  if (typeof window === 'undefined') return new Set()
+  try {
+    const raw = window.localStorage.getItem(FAVORITES_KEY)
+    if (!raw) return new Set()
+    const arr = JSON.parse(raw)
+    return Array.isArray(arr) ? new Set(arr.filter((x): x is string => typeof x === 'string')) : new Set()
+  } catch {
+    return new Set()
+  }
+}
+const favoriteIds = ref<Set<string>>(loadFavorites())
+function isFavorite(kind: 'scrap' | 'article', id: string): boolean {
+  return favoriteIds.value.has(`${kind}:${id}`)
+}
+function toggleFavorite(kind: 'scrap' | 'article', id: string) {
+  const key = `${kind}:${id}`
+  const next = new Set(favoriteIds.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  favoriteIds.value = next
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(FAVORITES_KEY, JSON.stringify(Array.from(next)))
+  }
+}
 const pixelatedMode = ref(true)
 
 export type CardSize = 'sm' | 'md' | 'lg'
@@ -61,7 +90,9 @@ const themeMap = computed(() => new Map(bundle.value.themes.map((t) => [t.id, t]
 const gameMap = computed(() => new Map(bundle.value.games.map((g) => [g.id, g])))
 const sourceMap = computed(() => new Map(bundle.value.sources.map((s) => [s.id, s])))
 
-const themeTree = computed(() => buildThemeTree(bundle.value.themes, bundle.value.scraps))
+const themeTree = computed(() =>
+  buildThemeTree(bundle.value.themes, bundle.value.scraps, bundle.value.articles ?? [])
+)
 
 const themeCountMap = computed(() => {
   const map = new Map<string, number>()
@@ -99,6 +130,14 @@ const filteredScraps = computed(() => {
       if (!hasMatchingTheme) return false
     }
 
+    if (selectedTag.value) {
+      if (!(scrap.tags ?? []).includes(selectedTag.value)) return false
+    }
+
+    if (onlyFavorites.value && !isFavorite('scrap', scrap.id)) {
+      return false
+    }
+
     if (q) {
       const allAnnotations = getAllScrapAnnotations(scrap)
       const allStates = getScrapStates(scrap)
@@ -112,6 +151,7 @@ const filteredScraps = computed(() => {
         ...allStates.map((s) => s.label),
         ...allAnnotations.map((a) => a.comment),
         ...getAllScrapThemeIds(scrap).map((tid) => themeMap.value.get(tid)?.name ?? ''),
+        ...(scrap.tags ?? []),
       ]
         .join(' ')
         .toLowerCase()
@@ -139,6 +179,14 @@ const filteredArticles = computed<ArticleItem[]>(() => {
       if (!hasMatchingTheme) return false
     }
 
+    if (selectedTag.value) {
+      if (!(article.tags ?? []).includes(selectedTag.value)) return false
+    }
+
+    if (onlyFavorites.value && !isFavorite('article', article.id)) {
+      return false
+    }
+
     if (q) {
       const haystack = [
         article.title,
@@ -148,6 +196,7 @@ const filteredArticles = computed<ArticleItem[]>(() => {
         article.note ?? '',
         article.url,
         ...article.themeIds.map((tid) => themeMap.value.get(tid)?.name ?? ''),
+        ...(article.tags ?? []),
       ]
         .join(' ')
         .toLowerCase()
@@ -156,6 +205,37 @@ const filteredArticles = computed<ArticleItem[]>(() => {
 
     return true
   })
+})
+
+const tagCounts = computed(() => {
+  const counts = new Map<string, number>()
+  for (const t of bundle.value.tags ?? []) {
+    if (!counts.has(t)) counts.set(t, 0)
+  }
+  for (const scrap of bundle.value.scraps) {
+    for (const t of scrap.tags ?? []) {
+      counts.set(t, (counts.get(t) ?? 0) + 1)
+    }
+  }
+  for (const article of bundle.value.articles ?? []) {
+    for (const t of article.tags ?? []) {
+      counts.set(t, (counts.get(t) ?? 0) + 1)
+    }
+  }
+  return counts
+})
+
+const allTags = computed(() => Array.from(tagCounts.value.keys()))
+
+const favoriteCount = computed(() => {
+  let count = 0
+  for (const scrap of bundle.value.scraps) {
+    if (isFavorite('scrap', scrap.id)) count++
+  }
+  for (const article of bundle.value.articles ?? []) {
+    if (isFavorite('article', article.id)) count++
+  }
+  return count
 })
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -343,12 +423,19 @@ export function useScrapbookStore() {
     selectedThemeId,
     selectedGameId,
     selectedSourceKind,
+    selectedTag,
+    onlyFavorites,
+    favoriteCount,
+    isFavorite,
+    toggleFavorite,
     searchQuery,
     pixelatedMode,
     cardSize,
     setCardSize,
     cardGridClass,
     themeMap,
+    tagCounts,
+    allTags,
     themeCountMap,
     gameMap,
     sourceMap,

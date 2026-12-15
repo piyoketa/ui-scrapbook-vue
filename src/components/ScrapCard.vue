@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ExternalLink, Film, Gamepad2, Image as ImageIcon, MessageCircle, MessageSquareQuote } from 'lucide-vue-next'
+import { ExternalLink, Film, Gamepad2, Hash, Image as ImageIcon, MessageCircle, MessageSquareQuote, Star } from 'lucide-vue-next'
 import { useScrapbookStore } from '../stores/useScrapbookStore'
 import type { ScrapItem } from '../types/scrapbook'
 import { getAllScrapAnnotations, getScrapStates } from '../utils/scrapStates'
@@ -24,6 +24,9 @@ const {
   gameMap,
   sourceMap,
   selectedThemeId,
+  selectedTag,
+  isFavorite,
+  toggleFavorite,
   pixelatedMode,
   cardSize,
   getScrapImageUrl,
@@ -135,11 +138,24 @@ const sourceIcon = computed(() => {
           <ExternalLink class="h-2.5 w-2.5 shrink-0 opacity-60" />
         </button>
 
-        <div
-          class="inline-flex items-center gap-1 rounded-full border border-pink-500/30 bg-[#121620] px-2 py-0.5 text-[11px] font-semibold text-pink-300"
-        >
-          <MessageCircle class="h-3 w-3" />
-          <span>{{ allAnnotations.length }}</span>
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            class="inline-flex items-center justify-center rounded-full border border-[#2c3448] bg-[#121620] p-1 transition hover:border-amber-400/60"
+            :title="isFavorite('scrap', scrap.id) ? 'お気に入り解除' : 'お気に入りに追加'"
+            @click.stop="toggleFavorite('scrap', scrap.id)"
+          >
+            <Star
+              class="h-3 w-3"
+              :class="isFavorite('scrap', scrap.id) ? 'fill-amber-400 text-amber-400' : 'text-slate-400 hover:text-amber-300'"
+            />
+          </button>
+          <div
+            class="inline-flex items-center gap-1 rounded-full border border-pink-500/30 bg-[#121620] px-2 py-0.5 text-[11px] font-semibold text-pink-300"
+          >
+            <MessageCircle class="h-3 w-3" />
+            <span>{{ allAnnotations.length }}</span>
+          </div>
         </div>
       </div>
 
@@ -195,12 +211,25 @@ const sourceIcon = computed(() => {
         <ExternalLink class="h-2.5 w-2.5 shrink-0 opacity-60" />
       </button>
 
-      <!-- Top-right pin count -->
-      <div
-        class="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-pink-500/30 bg-[#121620]/90 px-2 py-0.5 text-[11px] font-semibold text-pink-300 backdrop-blur"
-      >
-        <MessageCircle class="h-3 w-3" />
-        <span>{{ allAnnotations.length }}</span>
+      <!-- Top-right pin count & favorite -->
+      <div class="absolute right-2.5 top-2.5 flex items-center gap-1.5">
+        <button
+          type="button"
+          class="inline-flex items-center justify-center rounded-full border border-[#2c3448] bg-[#121620]/90 p-1 backdrop-blur transition hover:border-amber-400/60"
+          :title="isFavorite('scrap', scrap.id) ? 'お気に入り解除' : 'お気に入りに追加'"
+          @click.stop="toggleFavorite('scrap', scrap.id)"
+        >
+          <Star
+            class="h-3 w-3"
+            :class="isFavorite('scrap', scrap.id) ? 'fill-amber-400 text-amber-400' : 'text-slate-400 hover:text-amber-300'"
+          />
+        </button>
+        <div
+          class="inline-flex items-center gap-1 rounded-full border border-pink-500/30 bg-[#121620]/90 px-2 py-0.5 text-[11px] font-semibold text-pink-300 backdrop-blur"
+        >
+          <MessageCircle class="h-3 w-3" />
+          <span>{{ allAnnotations.length }}</span>
+        </div>
       </div>
     </div>
 
@@ -221,6 +250,24 @@ const sourceIcon = computed(() => {
       >
         {{ highlightedExcerpt }}
       </p>
+
+      <div v-if="scrap.tags && scrap.tags.length > 0" class="mt-2 flex flex-wrap items-center gap-1">
+        <button
+          v-for="tag in scrap.tags"
+          :key="`tag-${tag}`"
+          type="button"
+          class="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition"
+          :class="
+            selectedTag === tag
+              ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+              : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:border-emerald-400/60'
+          "
+          @click.stop="selectedTag = selectedTag === tag ? null : tag"
+        >
+          <Hash class="h-2.5 w-2.5" />
+          <span>{{ tag }}</span>
+        </button>
+      </div>
 
       <div class="mt-auto flex items-center justify-between pt-3 text-[11px] text-slate-500">
         <span>

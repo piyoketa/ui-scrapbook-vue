@@ -63,6 +63,7 @@ export interface ScrapItem {
   kind?: 'image' | 'tweet'
   sourceId: string
   elementIds?: string[]
+  tags?: string[]
   crop: ScrapCropMeta
   annotations: AnnotationItem[]
   states?: ScrapStateItem[]
@@ -97,6 +98,7 @@ export interface ArticleItem {
   thumbnailFile?: string
   thumbnailUrl?: string
   themeIds: string[]
+  tags?: string[]
   note?: string
   createdAt: string
   updatedAt: string
@@ -106,6 +108,7 @@ export interface ScrapbookBundle {
   generatedAt: string
   themes: ThemeItem[]
   games: GameItem[]
+  tags?: string[]
   sources: SourceItem[]
   scraps: ScrapItem[]
   articles?: ArticleItem[]
