@@ -31,6 +31,32 @@ const newScrapInitialSourceId = ref<string | null>(null)
 const showThemeManager = ref(false)
 
 let isApplyingPopState = false
+let savedListScrollY = 0
+let savedGameScrollY = 0
+
+function isOnMainList(): boolean {
+  return !activePlayground.value && !activeSourcePage.value && !activeScrapId.value && !activeGameId.value
+}
+
+function isOnGameDetail(): boolean {
+  return Boolean(activeGameId.value) && !activeSourcePage.value && !activeScrapId.value && !activePlayground.value
+}
+
+function saveCurrentScroll() {
+  if (isOnMainList()) {
+    savedListScrollY = window.scrollY
+  } else if (isOnGameDetail()) {
+    savedGameScrollY = window.scrollY
+  }
+}
+
+function restoreScroll(y: number) {
+  void nextTick(() => {
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: y })
+    })
+  })
+}
 
 const VALID_KINDS = new Set<SourceKind>(['screenshot', 'tweet', 'video', 'web', 'other'])
 
@@ -115,9 +141,16 @@ function syncUrl(replace = false) {
 }
 
 function onPopState() {
+  saveCurrentScroll()
   isApplyingPopState = true
   applyUrlToState()
-  window.scrollTo({ top: 0 })
+  if (isOnMainList()) {
+    restoreScroll(savedListScrollY)
+  } else if (isOnGameDetail()) {
+    restoreScroll(savedGameScrollY)
+  } else {
+    window.scrollTo({ top: 0 })
+  }
   void nextTick(() => {
     isApplyingPopState = false
   })
@@ -150,18 +183,22 @@ onBeforeUnmount(() => {
 })
 
 function openDetail(scrapId: string) {
+  saveCurrentScroll()
   activeSourcePage.value = null
   activeScrapId.value = scrapId
   window.scrollTo({ top: 0 })
 }
 
 function openSource(sourceId: string, highlightScrapId?: string) {
+  saveCurrentScroll()
   activeSourcePage.value = { sourceId, highlightScrapId }
   activeScrapId.value = null
   window.scrollTo({ top: 0 })
 }
 
 function openGame(gameId: string) {
+  saveCurrentScroll()
+  savedGameScrollY = 0
   activeGameId.value = gameId
   activeSourcePage.value = null
   activeScrapId.value = null
@@ -169,6 +206,7 @@ function openGame(gameId: string) {
 }
 
 function openPlayground() {
+  saveCurrentScroll()
   activePlayground.value = true
   activeGameId.value = null
   activeSourcePage.value = null
@@ -181,16 +219,17 @@ function backToList() {
   activeGameId.value = null
   activeSourcePage.value = null
   activeScrapId.value = null
-  window.scrollTo({ top: 0 })
+  restoreScroll(savedListScrollY)
 }
 
 function backFromSource() {
   activeSourcePage.value = null
   activeScrapId.value = null
-  window.scrollTo({ top: 0 })
+  restoreScroll(activeGameId.value ? savedGameScrollY : savedListScrollY)
 }
 
 function openNewScrap(initialSourceId: string | null = null) {
+  saveCurrentScroll()
   activeSourcePage.value = null
   activeGameId.value = null
   newScrapInitialSourceId.value = initialSourceId
